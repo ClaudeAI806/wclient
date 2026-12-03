@@ -3,14 +3,23 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * An Education Edition packet sent by the server to the client to open the URL to a Code Builder
+ * (websocket) server.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class CodeBuilderPacket implements BedrockPacket {
-    public String url;
-    public boolean opening;
+    /**
+     * The WebSocket URL of the Code Builder server.
+     */
+    private String url;
+    /**
+     * Whether the client should open Code Builder immediately.
+     */
+    private boolean opening;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -31,4 +40,3 @@ public class CodeBuilderPacket implements BedrockPacket {
         }
     }
 }
-

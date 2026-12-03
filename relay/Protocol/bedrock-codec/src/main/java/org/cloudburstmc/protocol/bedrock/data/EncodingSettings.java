@@ -4,6 +4,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
+/**
+ * Represents encoding settings used in the Bedrock protocol.
+ */
 @Data
 @Accessors(fluent = true)
 @Builder(builderClassName = "Builder", toBuilder = true)
@@ -17,12 +20,13 @@ public class EncodingSettings {
     public static final EncodingSettings DEFAULT = EncodingSettings.builder()
             .maxListSize(1536)
             .maxByteArraySize(1024 * 1024) // 1MB
-            .maxNetworkNBTSize(1024 * 1024 * 512) // 1.5MB
+            .maxNetworkNBTSize(1024 * 1536) // 1.5MB
             .maxItemNBTSize(1024 * 100) // 100KB
             .maxStringLength(1024 * 32) // 32KB
             .maxGeometryDataSize(1024 * 512)
             .maxItemStackTagLength(64)
-            .maxInventoryActionsOrRequests(64)
+            .maxInventoryActionsOrRequests(100)
+            .maxCraftResults(16) // vanilla recipes have at most 2
             .build();
 
     /**
@@ -38,7 +42,8 @@ public class EncodingSettings {
             .maxStringLength(1024 * 1024 * 2) // 2MB
             .maxGeometryDataSize(1024 * 512)
             .maxItemStackTagLength(64)
-            .maxInventoryActionsOrRequests(64)
+            .maxInventoryActionsOrRequests(100)
+            .maxCraftResults(16)
             .build();
 
     /**
@@ -52,9 +57,10 @@ public class EncodingSettings {
             .maxNetworkNBTSize(1024 * 512) // 500KB
             .maxItemNBTSize(1024 * 100) // 100KB
             .maxStringLength(1024 * 32) // 32KB
-            .maxGeometryDataSize(1024 * 256)
+            .maxGeometryDataSize(1024 * 512)
             .maxItemStackTagLength(64)
-            .maxInventoryActionsOrRequests(64)
+            .maxInventoryActionsOrRequests(100)
+            .maxCraftResults(16)
             .build();
 
     /**
@@ -72,14 +78,43 @@ public class EncodingSettings {
             .maxItemStackTagLength(-1)
             .maxGeometryDataSize(-1)
             .maxInventoryActionsOrRequests(-1)
+            .maxCraftResults(-1)
             .build();
 
+    /**
+     * The max list size.
+     */
     private final int maxListSize;
+    /**
+     * The max byte array size.
+     */
     private final int maxByteArraySize;
+    /**
+     * The max network nbt size.
+     */
     private final int maxNetworkNBTSize;
+    /**
+     * The max item nbt size.
+     */
     private final int maxItemNBTSize;
+    /**
+     * The max string length.
+     */
     private final int maxStringLength;
+    /**
+     * The max item stack tag length.
+     */
     private final int maxItemStackTagLength;
+    /**
+     * The max geometry data size.
+     */
     private final int maxGeometryDataSize;
+    /**
+     * The max inventory actions or requests.
+     */
     private final int maxInventoryActionsOrRequests;
+    /**
+     * The max number of result items in a deprecated craft results action.
+     */
+    private final int maxCraftResults;
 }

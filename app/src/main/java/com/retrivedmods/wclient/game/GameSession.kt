@@ -14,7 +14,7 @@ import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket
 import org.cloudburstmc.protocol.bedrock.packet.ItemComponentPacket
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket
 import org.cloudburstmc.protocol.bedrock.packet.TextPacket
-import org.cloudburstmc.protocol.common.SimpleDefinitionRegistry
+import org.cloudburstmc.protocol.bedrock.definition.SimpleDefinitionRegistry
 
 @Suppress("MemberVisibilityCanBePrivate")
 class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {

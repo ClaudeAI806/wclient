@@ -3,10 +3,9 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 /**
- * Server-bound packet to change the properties of a mob.
+ * Sent by the server to update a client-side mob property value.
  *
  * @since v503
  */
@@ -14,12 +13,30 @@ import org.cloudburstmc.protocol.common.PacketSignal;
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class ChangeMobPropertyPacket implements BedrockPacket {
-    public long uniqueEntityId;
-    public String property;
-    public boolean boolValue;
-    public String stringValue;
-    public int intValue;
-    public float floatValue;
+    /**
+     * The unique ID of the entity whose property is being changed.
+     */
+    private long uniqueEntityId;
+    /**
+     * The name of the property being updated.
+     */
+    private String property;
+    /**
+     * The value to use when the property is a boolean.
+     */
+    private boolean boolValue;
+    /**
+     * The value to use when the property is a string.
+     */
+    private String stringValue;
+    /**
+     * The value to use when the property is an integer.
+     */
+    private int intValue;
+    /**
+     * The value to use when the property is a float.
+     */
+    private float floatValue;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -40,4 +57,3 @@ public class ChangeMobPropertyPacket implements BedrockPacket {
         }
     }
 }
-

@@ -6,13 +6,13 @@ import lombok.NoArgsConstructor;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockPacketSerializer;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerLocationPacket;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PlayerLocationSerializer_v800 implements BedrockPacketSerializer<PlayerLocationPacket> {
 
     public static final PlayerLocationSerializer_v800 INSTANCE = new PlayerLocationSerializer_v800();
-    private static final PlayerLocationPacket.Type[] VALUES = PlayerLocationPacket.Type.values();
+    protected static final PlayerLocationPacket.Type[] VALUES = PlayerLocationPacket.Type.values();
 
 
     @Override

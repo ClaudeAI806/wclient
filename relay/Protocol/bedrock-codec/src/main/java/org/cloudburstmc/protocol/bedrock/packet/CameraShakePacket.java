@@ -3,42 +3,38 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.bedrock.data.CameraShakeAction;
-import org.cloudburstmc.protocol.bedrock.data.CameraShakeType;
-import org.cloudburstmc.protocol.common.PacketSignal;
+import org.cloudburstmc.protocol.bedrock.data.camera.CameraShakeAction;
+import org.cloudburstmc.protocol.bedrock.data.camera.CameraShakeType;
 
 /**
  * Causes the client's camera view to shake with a specified intensity and duration.
- * <p>
- * No known uses yet.
+ *
+ * <p>No known uses yet.
  */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class CameraShakePacket implements BedrockPacket {
-
     /**
-     * Intensity to shake the player's camera view.
-     *
-     * @param intensity shake intensity
-     * @return shake intensity
+     * The intensity of the camera shake. The client clamps this value to 4, so higher values may
+     * not have any additional effect.
      */
-    public float intensity;
-
+    private float intensity;
     /**
-     * Amount of time to shake the player's camera.
-     *
-     * @param duration seconds to shake
-     * @return seconds to shake
+     * The duration of the shake in seconds.
      */
-    public float duration;
-
-    public CameraShakeType shakeType;
+    private float duration;
 
     /**
+     * The type of shake to apply, which affects how the shake is rendered client-side.
+     */
+    private CameraShakeType shakeType;
+    /**
+     * The action to perform, typically either adding shake or stopping it.
+     *
      * @since v428
      */
-    public CameraShakeAction shakeAction;
+    private CameraShakeAction shakeAction;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -59,4 +55,3 @@ public class CameraShakePacket implements BedrockPacket {
         }
     }
 }
-

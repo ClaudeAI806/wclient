@@ -9,8 +9,8 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action.ItemStackRequestAction;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action.ItemStackRequestActionType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.response.ItemStackResponseSlot;
-import org.cloudburstmc.protocol.common.util.TypeMap;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.TypeMap;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,14 +38,14 @@ public class BedrockCodecHelper_v422 extends BedrockCodecHelper_v419 {
 
     @Override
     public void writeItemStackRequest(ByteBuf buffer, ItemStackRequest request) {
-        VarInts.writeInt(buffer, request.getRequestId());
+        VarInts.writeInt(buffer, request.requestId());
 
-        this.writeArray(buffer, request.getActions(), (byteBuf, action) -> {
+        this.writeArray(buffer, request.actions(), (byteBuf, action) -> {
             ItemStackRequestActionType type = action.getType();
             byteBuf.writeByte(this.stackRequestActionTypes.getId(type));
             writeRequestActionData(byteBuf, action);
         });
-        this.writeArray(buffer, request.getFilterStrings(), this::writeString); // new for v422
+        this.writeArray(buffer, request.filterStrings(), this::writeString); // new for v422
     }
 
     @Override
@@ -62,8 +62,8 @@ public class BedrockCodecHelper_v422 extends BedrockCodecHelper_v419 {
     @Override
     protected void writeRequestActionData(ByteBuf byteBuf, ItemStackRequestAction action) {
         if (action.getType() == ItemStackRequestActionType.CRAFT_RECIPE_OPTIONAL) {
-            VarInts.writeUnsignedInt(byteBuf, ((CraftRecipeOptionalAction) action).getRecipeNetworkId());
-            byteBuf.writeIntLE(((CraftRecipeOptionalAction) action).getFilteredStringIndex());
+            VarInts.writeUnsignedInt(byteBuf, ((CraftRecipeOptionalAction) action).recipeNetworkId());
+            byteBuf.writeIntLE(((CraftRecipeOptionalAction) action).filteredStringIndex());
         } else {
             super.writeRequestActionData(byteBuf, action);
         }

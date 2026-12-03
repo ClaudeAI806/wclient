@@ -5,9 +5,9 @@ import org.cloudburstmc.nbt.NbtType
 import org.cloudburstmc.nbt.NbtUtils
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition
-import org.cloudburstmc.protocol.common.DefinitionRegistry
-import org.cloudburstmc.protocol.common.NamedDefinition
-import org.cloudburstmc.protocol.common.SimpleDefinitionRegistry
+import org.cloudburstmc.protocol.bedrock.definition.DefinitionRegistry
+import org.cloudburstmc.protocol.bedrock.definition.NamedDefinition
+import org.cloudburstmc.protocol.bedrock.definition.SimpleDefinitionRegistry
 import java.io.InputStream
 
 

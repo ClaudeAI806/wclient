@@ -5,7 +5,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.cloudburstmc.protocol.bedrock.codec.EntityDataTypeMap;
 import org.cloudburstmc.protocol.bedrock.codec.v388.BedrockCodecHelper_v388;
 import org.cloudburstmc.protocol.bedrock.data.skin.*;
-import org.cloudburstmc.protocol.common.util.TypeMap;
+import org.cloudburstmc.protocol.bedrock.util.TypeMap;
 
 import java.util.List;
 
@@ -88,18 +88,18 @@ public class BedrockCodecHelper_v390 extends BedrockCodecHelper_v388 {
         List<PersonaPieceData> pieces = skin.getPersonaPieces();
         buffer.writeIntLE(pieces.size());
         for (PersonaPieceData piece : pieces) {
-            this.writeString(buffer, piece.getId());
-            this.writeString(buffer, piece.getType());
-            this.writeString(buffer, piece.getPackId());
+            this.writeString(buffer, piece.id());
+            this.writeString(buffer, piece.type());
+            this.writeString(buffer, piece.packId());
             buffer.writeBoolean(piece.isDefault());
-            this.writeString(buffer, piece.getProductId());
+            this.writeString(buffer, piece.productId());
         }
 
         List<PersonaPieceTintData> tints = skin.getTintColors();
         buffer.writeIntLE(tints.size());
         for (PersonaPieceTintData tint : tints) {
-            this.writeString(buffer, tint.getType());
-            List<String> colors = tint.getColors();
+            this.writeString(buffer, tint.type());
+            List<String> colors = tint.colors();
             buffer.writeIntLE(colors.size());
             for (String color : colors) {
                 this.writeString(buffer, color);

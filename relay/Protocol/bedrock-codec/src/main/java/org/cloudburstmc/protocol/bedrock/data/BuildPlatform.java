@@ -1,51 +1,89 @@
 package org.cloudburstmc.protocol.bedrock.data;
 
+/**
+ * Platform identifiers reported by clients, for example in login and player list data.
+ */
 public enum BuildPlatform {
 
-    UNDEFINED,
+    UNKNOWN(-1),
     /**
-     * Android
+     * Android.
      */
-    GOOGLE,
-    IOS,
+    GOOGLE(1),
     /**
-     * Mac OS
+     * iOS.
      */
-    OSX,
+    IOS(2),
     /**
-     * Kindle, FireTV
+     * macOS.
      */
-    AMAZON,
-    GEAR_VR,
-    HOLOLENS,
+    OSX(3),
     /**
-     * Windows Store version
+     * Fire OS devices such as Kindle and Fire TV.
      */
-    UWP,
+    AMAZON(4),
     /**
-     * Educational edition
+     * Gear VR.
      */
-    WIN_32,
-    DEDICATED,
+    GEAR_VR(5),
     /**
-     * Apple TV
+     * HoloLens.
      */
-    TV_OS,
+    HOLOLENS(6),
     /**
-     * Playstation
+     * Windows UWP / Microsoft Store client.
      */
-    SONY,
+    UWP(7),
     /**
-     * Nintendo Switch
+     * Desktop Win32 client, historically used by Education Edition.
      */
-    NX,
-    XBOX,
-    WINDOWS_PHONE,
-    LINUX;
+    WIN32(8),
+    /**
+     * Dedicated server.
+     */
+    DEDICATED(9),
+    /**
+     * Apple TV.
+     */
+    TV_OS(10),
+    /**
+     * PlayStation.
+     */
+    SONY(11),
+    /**
+     * Nintendo Switch.
+     */
+    NX(12),
+    /**
+     * Xbox.
+     */
+    XBOX(13),
+    /**
+     * Windows Phone.
+     */
+    WINDOWS_PHONE(14),
+    /**
+     * Linux.
+     */
+    LINUX(15);
 
     private static final BuildPlatform[] VALUES = values();
+    private final int id;
+
+    BuildPlatform(int id) {
+        this.id = id;
+    }
+
+    public int getId() {
+        return id;
+    }
 
     public static BuildPlatform from(int id) {
-        return id > 0 && id < VALUES.length ? VALUES[id] : VALUES[0];
+        for (BuildPlatform value : VALUES) {
+            if (value.id == id) {
+                return value;
+            }
+        }
+        return UNKNOWN;
     }
 }

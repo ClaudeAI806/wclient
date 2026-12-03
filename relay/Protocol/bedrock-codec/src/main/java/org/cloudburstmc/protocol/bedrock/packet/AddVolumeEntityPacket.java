@@ -4,38 +4,59 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.nbt.NbtMap;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to add a volume entity to the client. Volume entities describe bounded areas
+ * such as fog or trigger volumes together with the metadata required to interpret them.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true, callSuper = false)
 public class AddVolumeEntityPacket implements BedrockPacket {
-    public int id;
-    public NbtMap data;
     /**
+     * The runtime identifier of the volume entity instance.
+     */
+    private int id;
+    /**
+     * The NBT definition and metadata of the volume entity.
+     */
+    private NbtMap data;
+    /**
+     * The engine version the entity is using, for example, '1.17.0'.
+     *
      * @since v465
      */
-    public String engineVersion;
+    private String engineVersion;
     /**
-     * @since v485
+     * The string identifier of the volume entity type.
+     *
+     * @since v486
      */
-    public String identifier;
+    private String identifier;
     /**
-     * @since v485
+     * The instance name used to distinguish this volume from other instances of the same
+     * identifier.
+     *
+     * @since v486
      */
-    public String instanceName;
-
+    private String instanceName;
     /**
+     * The minimum block bounds of the volume, inclusive.
+     *
      * @since v503
      */
-    public Vector3i minBounds;
+    private Vector3i minBounds;
     /**
+     * The maximum block bounds of the volume, inclusive.
+     *
      * @since v503
      */
-    public Vector3i maxBounds;
+    private Vector3i maxBounds;
     /**
+     * The dimension in which the volume exists.
+     *
      * @since v503
      */
-    public int dimension;
+    private int dimension;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -56,4 +77,3 @@ public class AddVolumeEntityPacket implements BedrockPacket {
         }
     }
 }
-

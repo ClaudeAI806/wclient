@@ -5,19 +5,42 @@ import io.netty.util.AbstractReferenceCounted;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 import java.util.UUID;
 
+/**
+ * Sent to the client so that the client can download the resource pack. Each packet holds a chunk
+ * of the compressed resource pack, of which the size is defined in the ResourcePackDataInfo packet
+ * sent before.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true, callSuper = false)
-@ToString(doNotUseGetters = true, exclude = {"data"})
+@ToString(
+        doNotUseGetters = true,
+        exclude = {"data"})
 public class ResourcePackChunkDataPacket extends AbstractReferenceCounted implements BedrockPacket {
-    public UUID packId;
-    public String packVersion;
-    public int chunkIndex;
-    public long progress;
-    public ByteBuf data;
+    /**
+     * The pack ID.
+     */
+    private UUID packId;
+    /**
+     * The pack version.
+     */
+    private String packVersion;
+    /**
+     * The current chunk index of the chunk. It is a number that starts at 0 and is incremented for
+     * each resource pack data chunk sent to the client.
+     */
+    private int chunkIndex;
+    /**
+     * The progress.
+     */
+    private long progress;
+    /**
+     * RawPayload is a byte slice containing a chunk of data from the resource pack. It must be of
+     * the same size or less than the DataChunkSize set in the ResourcePackDataInfo packet.
+     */
+    private ByteBuf data;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -44,4 +67,3 @@ public class ResourcePackChunkDataPacket extends AbstractReferenceCounted implem
         throw new UnsupportedOperationException("Can not clone reference counted packet");
     }
 }
-

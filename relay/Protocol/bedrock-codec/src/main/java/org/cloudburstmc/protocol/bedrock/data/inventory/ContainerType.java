@@ -3,6 +3,9 @@ package org.cloudburstmc.protocol.bedrock.data.inventory;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Enumerates container type values used in the Bedrock protocol.
+ */
 @Getter
 @RequiredArgsConstructor
 public enum ContainerType {
@@ -50,7 +53,15 @@ public enum ContainerType {
     /**
      * @since v630
      */
-    CRAFTER(36);
+    CRAFTER(36),
+    /**
+     * @since v2193
+     */
+    DATA_DRIVEN_CONTAINER(37),
+    /**
+     * @since v2225
+     */
+    RESERVED_CONTAINER_TYPE(38);
 
     public static final ContainerType[] VALUES;
 
@@ -64,6 +75,9 @@ public enum ContainerType {
         }
     }
 
+    /**
+     * The ID.
+     */
     private final int id;
 
     public static ContainerType from(int id) {

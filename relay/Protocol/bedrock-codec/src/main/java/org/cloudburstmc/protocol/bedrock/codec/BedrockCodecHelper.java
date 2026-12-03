@@ -5,10 +5,7 @@ import org.cloudburstmc.math.vector.Vector2f;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.nbt.NbtType;
-import org.cloudburstmc.protocol.bedrock.data.EncodingSettings;
-import org.cloudburstmc.protocol.bedrock.data.ExperimentData;
-import org.cloudburstmc.protocol.bedrock.data.GameRuleData;
-import org.cloudburstmc.protocol.bedrock.data.PlayerAbilityHolder;
+import org.cloudburstmc.protocol.bedrock.data.*;
 import org.cloudburstmc.protocol.bedrock.data.command.CommandEnumData;
 import org.cloudburstmc.protocol.bedrock.data.command.CommandOriginData;
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
@@ -23,25 +20,20 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.descriptor.ItemDescripto
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemStackRequest;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.response.ItemStackResponseContainer;
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventoryActionData;
+import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventorySource;
 import org.cloudburstmc.protocol.bedrock.data.skin.SerializedSkin;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureSettings;
 import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
-import org.cloudburstmc.protocol.common.util.TextConverter;
-import org.cloudburstmc.protocol.common.DefinitionRegistry;
-import org.cloudburstmc.protocol.common.NamedDefinition;
-import org.cloudburstmc.protocol.common.util.TriConsumer;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.definition.DefinitionRegistry;
+import org.cloudburstmc.protocol.bedrock.definition.NamedDefinition;
+import org.cloudburstmc.protocol.bedrock.util.TriConsumer;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.BiConsumer;
-import java.util.function.BiFunction;
-import java.util.function.Function;
-import java.util.function.ObjIntConsumer;
-import java.util.function.Predicate;
-import java.util.function.ToLongFunction;
+import java.util.function.*;
 
 public interface BedrockCodecHelper {
 
@@ -58,10 +50,6 @@ public interface BedrockCodecHelper {
     DefinitionRegistry<NamedDefinition> getCameraPresetDefinitions();
 
     EncodingSettings getEncodingSettings();
-
-    TextConverter getTextConverter();
-
-    void setTextConverter(TextConverter textConverter);
 
     void setEncodingSettings(EncodingSettings settings);
 
@@ -118,6 +106,10 @@ public interface BedrockCodecHelper {
     ItemData readNetItem(ByteBuf buffer);
 
     void writeNetItem(ByteBuf buffer, ItemData item);
+
+    ItemData readNetItemDescriptor(ByteBuf buffer);
+
+    void writeNetItemDescriptor(ByteBuf buffer, ItemData item);
 
     ItemData readItem(ByteBuf buffer);
 
@@ -213,8 +205,10 @@ public interface BedrockCodecHelper {
 
     void writeTagValue(ByteBuf buffer, Object tag);
 
+    @Deprecated
     void readItemUse(ByteBuf buffer, InventoryTransactionPacket packet);
 
+    @Deprecated
     void writeItemUse(ByteBuf buffer, InventoryTransactionPacket packet);
 
     boolean readInventoryActions(ByteBuf buffer, List<InventoryActionData> actions);
@@ -222,6 +216,10 @@ public interface BedrockCodecHelper {
     void writeInventoryActions(ByteBuf buffer, List<InventoryActionData> actions, boolean hasNetworkIds);
 
     void readExperiments(ByteBuf buffer, List<ExperimentData> experiments);
+
+    InventorySource readSource(ByteBuf buffer);
+
+    void writeSource(ByteBuf buffer, InventorySource inventorySource);
 
     void writeExperiments(ByteBuf buffer, List<ExperimentData> experiments);
 
@@ -268,4 +266,26 @@ public interface BedrockCodecHelper {
     <T extends Enum<?>> void writeLargeVarIntFlags(ByteBuf buffer, Set<T> flags, Class<T> clazz);
 
     <T extends Enum<?>> void readLargeVarIntFlags(ByteBuf buffer, Set<T> flags, Class<T> clazz);
+
+    void writePresenceConfiguration(ByteBuf buffer, PresenceConfiguration configuration);
+
+    PresenceConfiguration readPresenceConfiguration(ByteBuf buffer);
+
+    void writeGatheringsConfiguration(ByteBuf byteBuf, BedrockCodecHelper bedrockCodecHelper, GatheringsConfigurationJoinInfo gatheringsConfigurationJoinInfo);
+
+    GatheringsConfigurationJoinInfo readGatheringsConfiguration(ByteBuf byteBuf, BedrockCodecHelper bedrockCodecHelper);
+
+    /**
+     * Writes block attachment and pose data. The containing packet encodes the optional presence flag.
+     *
+     * @since v2225
+     */
+    void writePassengerOfBlockArguments(ByteBuf buf, PassengerOfBlockArguments passengerOfBlockArguments);
+
+    /**
+     * Reads block attachment and pose data after the containing packet's presence flag.
+     *
+     * @since v2225
+     */
+    PassengerOfBlockArguments readPassengerOfBlockArguments(ByteBuf buf);
 }

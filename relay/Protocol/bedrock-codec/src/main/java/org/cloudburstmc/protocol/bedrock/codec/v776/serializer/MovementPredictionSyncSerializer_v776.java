@@ -7,7 +7,7 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockPacketSerializer;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.packet.MovementPredictionSyncPacket;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MovementPredictionSyncSerializer_v776 implements BedrockPacketSerializer<MovementPredictionSyncPacket> {
@@ -15,6 +15,17 @@ public class MovementPredictionSyncSerializer_v776 implements BedrockPacketSeria
 
     @Override
     public void serialize(ByteBuf buffer, BedrockCodecHelper helper, MovementPredictionSyncPacket packet) {
+        this.serializeBeforeRuntimeEntityId(buffer, helper, packet);
+        this.serializeRuntimeEntityId(buffer, packet);
+    }
+
+    @Override
+    public void deserialize(ByteBuf buffer, BedrockCodecHelper helper, MovementPredictionSyncPacket packet) {
+        this.deserializeBeforeRuntimeEntityId(buffer, helper, packet);
+        this.deserializeRuntimeEntityId(buffer, packet);
+    }
+
+    protected void serializeBeforeRuntimeEntityId(ByteBuf buffer, BedrockCodecHelper helper, MovementPredictionSyncPacket packet) {
         helper.writeLargeVarIntFlags(buffer, packet.getFlags(), EntityFlag.class);
         helper.writeVector3f(buffer, packet.getBoundingBox());
         buffer.writeFloatLE(packet.getSpeed());
@@ -23,11 +34,13 @@ public class MovementPredictionSyncSerializer_v776 implements BedrockPacketSeria
         buffer.writeFloatLE(packet.getJumpStrength());
         buffer.writeFloatLE(packet.getHealth());
         buffer.writeFloatLE(packet.getHunger());
-        VarInts.writeUnsignedLong(buffer, packet.getRuntimeEntityId());
     }
 
-    @Override
-    public void deserialize(ByteBuf buffer, BedrockCodecHelper helper, MovementPredictionSyncPacket packet) {
+    protected void serializeRuntimeEntityId(ByteBuf buffer, MovementPredictionSyncPacket packet) {
+        VarInts.writeLong(buffer, packet.getUniqueEntityId());
+    }
+
+    protected void deserializeBeforeRuntimeEntityId(ByteBuf buffer, BedrockCodecHelper helper, MovementPredictionSyncPacket packet) {
         helper.readLargeVarIntFlags(buffer, packet.getFlags(), EntityFlag.class);
         packet.setBoundingBox(helper.readVector3f(buffer));
         packet.setSpeed(buffer.readFloatLE());
@@ -36,6 +49,9 @@ public class MovementPredictionSyncSerializer_v776 implements BedrockPacketSeria
         packet.setJumpStrength(buffer.readFloatLE());
         packet.setHealth(buffer.readFloatLE());
         packet.setHunger(buffer.readFloatLE());
-        packet.setRuntimeEntityId(VarInts.readUnsignedLong(buffer));
+    }
+
+    protected void deserializeRuntimeEntityId(ByteBuf buffer, MovementPredictionSyncPacket packet) {
+        packet.setUniqueEntityId(VarInts.readLong(buffer));
     }
 }

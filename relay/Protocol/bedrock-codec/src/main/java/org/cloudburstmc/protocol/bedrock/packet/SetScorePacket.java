@@ -5,16 +5,27 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.protocol.bedrock.data.ScoreInfo;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 import java.util.List;
 
+/**
+ * Sent by the server to send the contents of a scoreboard to the player. It may be used to either
+ * add, remove or edit entries on the scoreboard.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class SetScorePacket implements BedrockPacket {
-    public Action action;
-    public List<ScoreInfo> infos = new ObjectArrayList<>();
+    /**
+     * The scoreboard operation to apply to {@link #infos}.
+     *
+     * @deprecated since v2168, now uses ScorerType from ScoreInfo
+     */
+    private Action action;
+    /**
+     * The score entries affected by {@link #action}.
+     */
+    private List<ScoreInfo> infos = new ObjectArrayList<>();
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -25,8 +36,17 @@ public class SetScorePacket implements BedrockPacket {
         return BedrockPacketType.SET_SCORE;
     }
 
+    /**
+     * @deprecated since v2168
+     */
     public enum Action {
+        /**
+         * Add new entries or update existing ones.
+         */
         SET,
+        /**
+         * Remove existing entries.
+         */
         REMOVE
     }
 
@@ -39,4 +59,3 @@ public class SetScorePacket implements BedrockPacket {
         }
     }
 }
-

@@ -11,9 +11,8 @@ import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.definitions.SimpleItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemVersion;
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
-import org.cloudburstmc.protocol.common.util.OptionalBoolean;
-import org.cloudburstmc.protocol.common.util.TextConverter;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.OptionalBoolean;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 import java.util.List;
 
@@ -37,8 +36,7 @@ public class StartGameSerializer_v419 implements BedrockPacketSerializer<StartGa
         this.writeLevelSettings(buffer, helper, packet);
 
         helper.writeString(buffer, packet.getLevelId());
-        TextConverter converter = helper.getTextConverter();
-        helper.writeString(buffer, converter.serialize(packet.getLevelName(CharSequence.class)));
+        helper.writeString(buffer, packet.getLevelName());
         helper.writeString(buffer, packet.getPremiumWorldTemplateId());
         buffer.writeBoolean(packet.isTrial());
         VarInts.writeInt(buffer, packet.getAuthoritativeMovementMode().ordinal());
@@ -46,8 +44,8 @@ public class StartGameSerializer_v419 implements BedrockPacketSerializer<StartGa
         VarInts.writeInt(buffer, packet.getEnchantmentSeed());
 
         helper.writeArray(buffer, packet.getBlockProperties(), (buf, packetHelper, block) -> {
-            packetHelper.writeString(buf, block.getName());
-            packetHelper.writeTag(buf, block.getProperties());
+            packetHelper.writeString(buf, block.name());
+            packetHelper.writeTag(buf, block.properties());
         });
 
         this.writeItemDefinitions(buffer, helper, packet.getItemDefinitions());
@@ -67,8 +65,7 @@ public class StartGameSerializer_v419 implements BedrockPacketSerializer<StartGa
         this.readLevelSettings(buffer, helper, packet);
 
         packet.setLevelId(helper.readString(buffer));
-        TextConverter converter = helper.getTextConverter();
-        packet.setLevelName(converter.deserialize(helper.readString(buffer)));
+        packet.setLevelName(helper.readString(buffer));
         packet.setPremiumWorldTemplateId(helper.readString(buffer));
         packet.setTrial(buffer.readBoolean());
         packet.setAuthoritativeMovementMode(MOVEMENT_MODES[VarInts.readInt(buffer)]);
@@ -186,9 +183,9 @@ public class StartGameSerializer_v419 implements BedrockPacketSerializer<StartGa
 
     protected void writeItemDefinitions(ByteBuf buffer, BedrockCodecHelper helper, List<ItemDefinition> definitions) {
         helper.writeArray(buffer, definitions, (buf, entry) -> {
-            helper.writeString(buf, entry.getIdentifier());
-            buf.writeShortLE(entry.getRuntimeId());
-            buf.writeBoolean(entry.isComponentBased());
+            helper.writeString(buf, entry.identifier());
+            buf.writeShortLE(entry.runtimeId());
+            buf.writeBoolean(entry.componentBased());
         });
     }
 

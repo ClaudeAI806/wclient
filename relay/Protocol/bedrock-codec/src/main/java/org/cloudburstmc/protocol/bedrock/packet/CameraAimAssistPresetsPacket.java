@@ -8,27 +8,41 @@ import org.cloudburstmc.protocol.bedrock.data.camera.CameraAimAssistCategories;
 import org.cloudburstmc.protocol.bedrock.data.camera.CameraAimAssistCategory;
 import org.cloudburstmc.protocol.bedrock.data.camera.CameraAimAssistOperation;
 import org.cloudburstmc.protocol.bedrock.data.camera.CameraAimAssistPresetDefinition;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 import java.util.List;
 
+/**
+ * Sent by the server to the client to provide a list of categories and presets that can be used
+ * when sending a CameraAimAssist packet or a CameraInstruction including aim assist.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class CameraAimAssistPresetsPacket implements BedrockPacket {
     /**
+     * A list of categories which can be referenced by one of the Presets.
+     *
      * @deprecated since v800 (1.21.80). Use {@link #categoryDefinitions} instead.
      */
-    public final List<CameraAimAssistCategories> categories = new ObjectArrayList<>();
+    @Deprecated
+    private final List<CameraAimAssistCategories> categories = new ObjectArrayList<>();
     /**
-     * @since v800 (1.21.80)
+     * A list of presets which define a base for how aim assist should behave.
      */
-    public final List<CameraAimAssistCategory> categoryDefinitions = new ObjectArrayList<>();
-    public final List<CameraAimAssistPresetDefinition> presets = new ObjectArrayList<>();
+    private final List<CameraAimAssistPresetDefinition> presets = new ObjectArrayList<>();
     /**
+     * The operation to perform with the preset definitions, such as replacing or appending them.
+     *
      * @since v776
      */
-    public CameraAimAssistOperation operation;
+    private CameraAimAssistOperation operation;
+    /**
+     * Category definitions referenced by the presets. This supersedes the deprecated legacy
+     * {@link #categories} list.
+     *
+     * @since v800 (1.21.80)
+     */
+    private final List<CameraAimAssistCategory> categoryDefinitions = new ObjectArrayList<>();
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {

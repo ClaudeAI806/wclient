@@ -7,7 +7,7 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockPacketSerializer;
 import org.cloudburstmc.protocol.bedrock.data.BlockChangeEntry;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateSubChunkBlocksPacket;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
 public class UpdateSubChunkBlocksSerializer_v465 implements BedrockPacketSerializer<UpdateSubChunkBlocksPacket> {
@@ -17,28 +17,24 @@ public class UpdateSubChunkBlocksSerializer_v465 implements BedrockPacketSeriali
 
     @Override
     public void serialize(ByteBuf buffer, BedrockCodecHelper helper, UpdateSubChunkBlocksPacket packet) {
-        VarInts.writeInt(buffer, packet.getChunkX());
-        VarInts.writeUnsignedInt(buffer, packet.getChunkY());
-        VarInts.writeInt(buffer, packet.getChunkZ());
+        helper.writeBlockPosition(buffer, packet.getPosition());
         helper.writeArray(buffer, packet.getStandardBlocks(), this::writeBlockChangeEntry);
         helper.writeArray(buffer, packet.getExtraBlocks(), this::writeBlockChangeEntry);
     }
 
     @Override
     public void deserialize(ByteBuf buffer, BedrockCodecHelper helper, UpdateSubChunkBlocksPacket packet) {
-        packet.setChunkX(VarInts.readInt(buffer));
-        packet.setChunkY(VarInts.readUnsignedInt(buffer));
-        packet.setChunkZ(VarInts.readInt(buffer));
+        packet.setPosition(helper.readBlockPosition(buffer));
         helper.readArray(buffer, packet.getStandardBlocks(), this::readBlockChangeEntry);
         helper.readArray(buffer, packet.getExtraBlocks(), this::readBlockChangeEntry);
     }
 
     protected void writeBlockChangeEntry(ByteBuf buffer, BedrockCodecHelper helper, BlockChangeEntry entry) {
-        helper.writeBlockPosition(buffer, entry.getPosition());
-        VarInts.writeUnsignedInt(buffer, entry.getDefinition().getRuntimeId());
-        VarInts.writeUnsignedInt(buffer, entry.getUpdateFlags());
-        VarInts.writeUnsignedLong(buffer, entry.getMessageEntityId());
-        VarInts.writeUnsignedInt(buffer, entry.getMessageType().ordinal());
+        helper.writeBlockPosition(buffer, entry.position());
+        VarInts.writeUnsignedInt(buffer, entry.definition().runtimeId());
+        VarInts.writeUnsignedInt(buffer, entry.updateFlags());
+        VarInts.writeUnsignedLong(buffer, entry.messageEntityId());
+        VarInts.writeUnsignedInt(buffer, entry.messageType().ordinal());
     }
 
     protected BlockChangeEntry readBlockChangeEntry(ByteBuf buffer, BedrockCodecHelper helper) {

@@ -4,14 +4,25 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.math.vector.Vector3i;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the client to request the dealing damage to an anvil. This packet is completely pointless
+ * and the server should never listen to it.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class AnvilDamagePacket implements BedrockPacket {
-    public int damage;
-    public Vector3i position;
+    /**
+     * The damage that the client requests to be dealt to the anvil.
+     *
+     * @deprecated since v2168
+     */
+    private int damage;
+    /**
+     * The block position of the anvil that should be damaged.
+     */
+    private Vector3i position;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -31,4 +42,3 @@ public class AnvilDamagePacket implements BedrockPacket {
         }
     }
 }
-

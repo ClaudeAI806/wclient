@@ -3,13 +3,19 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to update the client-side difficulty of the client. The actual effect of this
+ * packet on the client isn't very significant, as the difficulty is handled server-side.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class SetDifficultyPacket implements BedrockPacket {
-    public int difficulty;
+    /**
+     * The world difficulty to present on the client.
+     */
+    private int difficulty;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -29,4 +35,3 @@ public class SetDifficultyPacket implements BedrockPacket {
         }
     }
 }
-

@@ -9,11 +9,11 @@ import org.cloudburstmc.protocol.bedrock.data.command.CommandOriginType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerSlotType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.TextProcessingEventOrigin;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action.ItemStackRequestActionType;
-import org.cloudburstmc.protocol.common.util.TypeMap;
+import org.cloudburstmc.protocol.bedrock.util.TypeMap;
 
 import java.util.UUID;
 
-import static org.cloudburstmc.protocol.common.util.Preconditions.checkNotNull;
+import static org.cloudburstmc.protocol.bedrock.util.Preconditions.checkNotNull;
 
 public class BedrockCodecHelper_v898 extends BedrockCodecHelper_v844 {
 
@@ -36,8 +36,8 @@ public class BedrockCodecHelper_v898 extends BedrockCodecHelper_v844 {
     public void writeCommandOrigin(ByteBuf buffer, CommandOriginData originData) {
         checkNotNull(originData, "commandOriginData");
         writeString(buffer, "player"); // Hardcode "player" for now
-        writeUuid(buffer, originData.getUuid());
-        writeString(buffer, originData.getRequestId());
-        buffer.writeLongLE(originData.getPlayerId());
+        writeUuid(buffer, originData.uuid());
+        writeString(buffer, originData.requestId());
+        buffer.writeLongLE(originData.playerId());
     }
 }

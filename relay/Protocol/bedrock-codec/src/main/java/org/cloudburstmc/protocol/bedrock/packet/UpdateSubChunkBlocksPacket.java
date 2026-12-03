@@ -4,21 +4,32 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
+import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.BlockChangeEntry;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 import java.util.List;
 
+/**
+ * A batched variant of {@link UpdateBlockPacket} that updates multiple blocks within the same
+ * sub-chunk.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class UpdateSubChunkBlocksPacket implements BedrockPacket {
-    public int chunkX;
-    public int chunkY;
-    public int chunkZ;
+    /**
+     * The block position of the sub-chunk.
+     */
+    private Vector3i position;
 
-    public final List<BlockChangeEntry> standardBlocks = new ObjectArrayList<>();
-    public final List<BlockChangeEntry> extraBlocks = new ObjectArrayList<>();
+    /**
+     * Block changes for the default block layer.
+     */
+    private final List<BlockChangeEntry> standardBlocks = new ObjectArrayList<>();
+    /**
+     * Block changes for the extra block layer, usually used for waterlogged or similar blocks.
+     */
+    private final List<BlockChangeEntry> extraBlocks = new ObjectArrayList<>();
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -39,4 +50,3 @@ public class UpdateSubChunkBlocksPacket implements BedrockPacket {
         }
     }
 }
-

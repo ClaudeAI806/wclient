@@ -4,26 +4,30 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.protocol.bedrock.data.auth.AuthPayload;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
-import java.util.ArrayList;
-import java.util.List;
-
+/**
+ * Sent when the client initially tries to join the server. It is the first packet sent and contains
+ * information specific to the player.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true, callSuper = false)
 @ToString(doNotUseGetters = true)
 public class LoginPacket implements BedrockPacket {
-    public int protocolVersion;
     /**
-     * The JWT payload signed by Minecraft's authentication server.
-     * Assuming this is a valid signature, it can be trusted to contain the player's identity and other information.
+     * The protocol version reported by the client. Modern clients also send a protocol version in
+     * {@link RequestNetworkSettingsPacket}, so servers should not rely on this field alone.
      */
-    public AuthPayload authPayload;
+    private int protocolVersion;
     /**
-     * The JWT payload signed by the client.
-     * The client can modify this, so it should not be trusted.
+     * The parsed connection request payload. It contains the authenticated chain data and the
+     * client data JWT, including the client's public key used to start encryption.
      */
-    public String clientJwt;
+    private AuthPayload authPayload;
+    /**
+     * The raw client data JWT signed by the client itself. It may be modified by the client and
+     * should therefore not be trusted on its own.
+     */
+    private String clientJwt;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -44,4 +48,3 @@ public class LoginPacket implements BedrockPacket {
         }
     }
 }
-

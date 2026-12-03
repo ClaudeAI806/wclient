@@ -11,8 +11,8 @@ import org.cloudburstmc.protocol.bedrock.data.structure.StructureAnimationMode;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureMirror;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureRotation;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureSettings;
-import org.cloudburstmc.protocol.common.util.TypeMap;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.TypeMap;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 public class BedrockCodecHelper_v503 extends BedrockCodecHelper_v471 {
     public BedrockCodecHelper_v503(EntityDataTypeMap entityData, TypeMap<Class<?>> gameRulesTypes,
@@ -37,26 +37,26 @@ public class BedrockCodecHelper_v503 extends BedrockCodecHelper_v471 {
         int integritySeed = buffer.readIntLE();
         Vector3f pivot = this.readVector3f(buffer);
 
-        return new StructureSettings(paletteName, ignoringEntities, ignoringBlocks,
-                nonTickingPlayersAndTickingAreasEnabled, size, offset, lastEditedByEntityId, rotation, mirror,
-                animationMode, animationSeconds, integrityValue, integritySeed, pivot);
+        return new StructureSettings(ignoringEntities, ignoringBlocks, size, offset, rotation, mirror, integrityValue,
+                integritySeed, paletteName, lastEditedByEntityId, pivot, animationMode, animationSeconds,
+                nonTickingPlayersAndTickingAreasEnabled);
     }
 
     @Override
     public void writeStructureSettings(ByteBuf buffer, StructureSettings settings) {
-        this.writeString(buffer, settings.getPaletteName());
-        buffer.writeBoolean(settings.isIgnoringEntities());
-        buffer.writeBoolean(settings.isIgnoringBlocks());
-        buffer.writeBoolean(settings.isNonTickingPlayersAndTickingAreasEnabled());
-        this.writeBlockPosition(buffer, settings.getSize());
-        this.writeBlockPosition(buffer, settings.getOffset());
-        VarInts.writeLong(buffer, settings.getLastEditedByEntityId());
-        buffer.writeByte(settings.getRotation().ordinal());
-        buffer.writeByte(settings.getMirror().ordinal());
-        buffer.writeByte(settings.getAnimationMode().ordinal());
-        buffer.writeFloatLE(settings.getAnimationSeconds());
-        buffer.writeFloatLE(settings.getIntegrityValue());
-        buffer.writeIntLE(settings.getIntegritySeed());
-        this.writeVector3f(buffer, settings.getPivot());
+        this.writeString(buffer, settings.paletteName());
+        buffer.writeBoolean(settings.ignoringEntities());
+        buffer.writeBoolean(settings.ignoringBlocks());
+        buffer.writeBoolean(settings.nonTickingPlayersAndTickingAreasEnabled());
+        this.writeBlockPosition(buffer, settings.size());
+        this.writeBlockPosition(buffer, settings.offset());
+        VarInts.writeLong(buffer, settings.lastEditedByEntityId());
+        buffer.writeByte(settings.rotation().ordinal());
+        buffer.writeByte(settings.mirror().ordinal());
+        buffer.writeByte(settings.animationMode().ordinal());
+        buffer.writeFloatLE(settings.animationSeconds());
+        buffer.writeFloatLE(settings.integrityValue());
+        buffer.writeIntLE(settings.integritySeed());
+        this.writeVector3f(buffer, settings.pivot());
     }
 }

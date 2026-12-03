@@ -1,7 +1,11 @@
 package org.cloudburstmc.protocol.bedrock.packet;
-import lombok.Data;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+import lombok.Data;
+
+/**
+ * Sent by the client to ask the server to refresh the player's entitlements for the current
+ * session. This packet has no fields.
+ */
 @Data
 public class RefreshEntitlementsPacket implements BedrockPacket {
 
@@ -24,4 +28,3 @@ public class RefreshEntitlementsPacket implements BedrockPacket {
         }
     }
 }
-

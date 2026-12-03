@@ -1,5 +1,8 @@
 package org.cloudburstmc.protocol.bedrock.data.entity;
 
+/**
+ * Enumerates entity flag values used in the Bedrock protocol.
+ */
 public enum EntityFlag {
     ON_FIRE,
     SNEAKING,
@@ -115,16 +118,19 @@ public enum EntityFlag {
      * @since v575
      * @deprecated since v671
      */
+    @Deprecated
     SCENTING,
     /**
      * @since v575
      * @deprecated since v671
      */
+    @Deprecated
     RISING,
     /**
      * @since v575
      * @deprecated since v671
      */
+    @Deprecated
     FEELING_HAPPY,
     /**
      * @since v575
@@ -176,11 +182,27 @@ public enum EntityFlag {
      */
     BODY_ROTATION_ALWAYS_FOLLOWS_HEAD,
     /**
-     * @since v843
+     * @since v844
      */
     CAN_USE_VERTICAL_MOVEMENT_ACTION,
     /**
      * @since v859
      */
-    BODY_ROTATION_LOCKED_TO_VEHICLE
+    BODY_ROTATION_LOCKED_TO_VEHICLE,
+    /**
+     * @since v975
+     */
+    USES_LEGACY_FRICTION,
+    /**
+     * @since v975
+     */
+    USES_UNIFORM_AIR_DRAG,
+    /**
+     * @since v975
+     */
+    NAMEPLATE_DEPTH_TESTED,
+    /**
+     * @since v2168
+     */
+    NOT_PICKABLE_FROM_INSIDE,
 }

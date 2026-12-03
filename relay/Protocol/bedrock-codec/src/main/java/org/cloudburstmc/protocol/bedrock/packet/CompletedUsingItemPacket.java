@@ -4,14 +4,23 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemUseType;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to tell the client that it should be done using the item it is currently
+ * using.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class CompletedUsingItemPacket implements BedrockPacket {
-    public int itemId;
-    public ItemUseType type;
+    /**
+     * The item ID of the item the client finished using.
+     */
+    private int itemId;
+    /**
+     * The way the item use completed.
+     */
+    private ItemUseType type;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -31,4 +40,3 @@ public class CompletedUsingItemPacket implements BedrockPacket {
         }
     }
 }
-

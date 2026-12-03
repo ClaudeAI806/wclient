@@ -4,22 +4,25 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.response.ItemStackResponse;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * ItemStackResponse is sent by the server in response to an ItemStackRequest packet from the client. This
- * packet is used to either approve or reject ItemStackRequests from the client. If a request is approved, the
- * client will simply continue as normal. If rejected, the client will undo the actions so that the inventory
- * should be in sync with the server again.
+ * ItemStackResponse is sent by the server in response to an ItemStackRequest packet from the
+ * client. This packet is used to either approve or reject ItemStackRequests from the client. If a
+ * request is approved, the client will simply continue as normal. If rejected, the client will undo
+ * the actions so that the inventory should be in sync with the server again.
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
 @ToString(doNotUseGetters = true)
 public class ItemStackResponsePacket implements BedrockPacket {
-    public final List<ItemStackResponse> entries = new ArrayList<>();
+    /**
+     * One response entry for each request processed by the server, indicating whether that request
+     * was accepted and what container state should be applied on the client.
+     */
+    private final List<ItemStackResponse> entries = new ArrayList<>();
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -40,4 +43,3 @@ public class ItemStackResponsePacket implements BedrockPacket {
         }
     }
 }
-

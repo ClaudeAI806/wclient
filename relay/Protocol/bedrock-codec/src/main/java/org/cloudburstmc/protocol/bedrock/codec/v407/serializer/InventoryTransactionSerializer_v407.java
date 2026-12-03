@@ -8,7 +8,7 @@ import org.cloudburstmc.protocol.bedrock.codec.v291.serializer.InventoryTransact
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventoryTransactionType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.LegacySetItemSlotData;
 import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
 public class InventoryTransactionSerializer_v407 extends InventoryTransactionSerializer_v291 {
@@ -21,8 +21,8 @@ public class InventoryTransactionSerializer_v407 extends InventoryTransactionSer
 
         if (legacyRequestId < -1 && (legacyRequestId & 1) == 0) {
             helper.writeArray(buffer, packet.getLegacySlots(), (buf, packetHelper, data) -> {
-                buf.writeByte(data.getContainerId());
-                packetHelper.writeByteArray(buf, data.getSlots());
+                buf.writeByte(data.containerId());
+                packetHelper.writeByteArray(buf, data.slots());
             });
         }
 

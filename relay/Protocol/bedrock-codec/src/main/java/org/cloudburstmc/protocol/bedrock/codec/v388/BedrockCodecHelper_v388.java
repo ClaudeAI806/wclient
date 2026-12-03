@@ -14,8 +14,8 @@ import org.cloudburstmc.protocol.bedrock.data.structure.StructureAnimationMode;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureMirror;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureRotation;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureSettings;
-import org.cloudburstmc.protocol.common.util.TypeMap;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.TypeMap;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 import java.util.List;
 
@@ -85,9 +85,9 @@ public class BedrockCodecHelper_v388 extends BedrockCodecHelper_v361 {
 
     @Override
     public void writeAnimationData(ByteBuf buffer, AnimationData animation) {
-        this.writeImage(buffer, animation.getImage());
-        buffer.writeIntLE(animation.getTextureType().ordinal());
-        buffer.writeFloatLE(animation.getFrames());
+        this.writeImage(buffer, animation.image());
+        buffer.writeIntLE(animation.textureType().ordinal());
+        buffer.writeFloatLE(animation.frames());
     }
 
     @Override
@@ -121,13 +121,13 @@ public class BedrockCodecHelper_v388 extends BedrockCodecHelper_v361 {
         int integritySeed = buffer.readIntLE();
         Vector3f pivot = this.readVector3f(buffer);
 
-        return new StructureSettings(paletteName, ignoringEntities, ignoringBlocks, true, size, offset, lastEditedByEntityId,
-                rotation, mirror, StructureAnimationMode.NONE, 0f, integrityValue, integritySeed, pivot);
+        return new StructureSettings(ignoringEntities, ignoringBlocks, size, offset, rotation, mirror, integrityValue,
+                integritySeed, paletteName, lastEditedByEntityId, pivot, StructureAnimationMode.NONE, 0f, true);
     }
 
     @Override
     public void writeStructureSettings(ByteBuf buffer, StructureSettings settings) {
         super.writeStructureSettings(buffer, settings);
-        this.writeVector3f(buffer, settings.getPivot());
+        this.writeVector3f(buffer, settings.pivot());
     }
 }

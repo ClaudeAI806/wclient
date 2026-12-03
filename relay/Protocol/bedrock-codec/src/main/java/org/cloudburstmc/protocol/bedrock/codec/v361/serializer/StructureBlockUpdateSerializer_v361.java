@@ -10,7 +10,7 @@ import org.cloudburstmc.protocol.bedrock.data.structure.StructureEditorData;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureRedstoneSaveMode;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureSettings;
 import org.cloudburstmc.protocol.bedrock.packet.StructureBlockUpdatePacket;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class StructureBlockUpdateSerializer_v361 implements BedrockPacketSerializer<StructureBlockUpdatePacket> {
@@ -37,16 +37,16 @@ public class StructureBlockUpdateSerializer_v361 implements BedrockPacketSeriali
         boolean boundingBoxVisible = buffer.readBoolean();
         StructureBlockType type = StructureBlockType.from(VarInts.readInt(buffer));
         StructureSettings settings = helper.readStructureSettings(buffer);
-        return new StructureEditorData(name, "", dataField, includingPlayers, boundingBoxVisible, type, settings,
-                StructureRedstoneSaveMode.SAVES_TO_DISK);
+        return new StructureEditorData(name, includingPlayers, boundingBoxVisible, type, settings, dataField,
+                StructureRedstoneSaveMode.SAVES_TO_DISK, "");
     }
 
     protected void writeEditorData(ByteBuf buffer, BedrockCodecHelper helper, StructureEditorData data) {
-        helper.writeString(buffer, data.getName());
-        helper.writeString(buffer, data.getDataField());
-        buffer.writeBoolean(data.isIncludingPlayers());
-        buffer.writeBoolean(data.isBoundingBoxVisible());
-        VarInts.writeInt(buffer, data.getType().ordinal());
-        helper.writeStructureSettings(buffer, data.getSettings());
+        helper.writeString(buffer, data.name());
+        helper.writeString(buffer, data.dataField());
+        buffer.writeBoolean(data.includingPlayers());
+        buffer.writeBoolean(data.boundingBoxVisible());
+        VarInts.writeInt(buffer, data.type().ordinal());
+        helper.writeStructureSettings(buffer, data.settings());
     }
 }

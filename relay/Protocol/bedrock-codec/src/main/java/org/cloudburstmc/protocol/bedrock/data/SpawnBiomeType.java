@@ -1,9 +1,12 @@
 package org.cloudburstmc.protocol.bedrock.data;
 
+/**
+ * Enumerates spawn biome type values used in the Bedrock protocol.
+ */
 public enum SpawnBiomeType {
     DEFAULT,
     USER_DEFINED;
-    
+
     private static final SpawnBiomeType[] VALUES = values();
 
     public static SpawnBiomeType byId(int id) {

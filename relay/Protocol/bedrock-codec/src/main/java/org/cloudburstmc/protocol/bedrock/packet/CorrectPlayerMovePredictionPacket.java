@@ -6,66 +6,51 @@ import lombok.ToString;
 import org.cloudburstmc.math.vector.Vector2f;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.protocol.bedrock.data.PredictionType;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 /**
- * Sent to the client when the server's movement prediction system does not match what the client is sending.
+ * Sent to the client when the server's movement prediction system does not match what the client is
+ * sending.
  */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class CorrectPlayerMovePredictionPacket implements BedrockPacket {
-
     /**
-     * Client's reported position by the server
-     *
-     * @param position reported position
-     * @return reported position
+     * The position that the player should be at for the corrected tick. The client reapplies later
+     * movement starting from this position.
      */
-    public Vector3f position;
-
+    private Vector3f position;
     /**
-     * Difference in client and server prediction
-     *
-     * @param delta position difference
-     * @return position difference
+     * The difference between the position reported by the client and the server-authoritative
+     * position for the corrected tick.
      */
-    public Vector3f delta;
-
+    private Vector3f delta;
     /**
-     * If the client is on the ground. (Not falling or jumping)
-     *
-     * @param onGround is client on the ground
-     * @return is client on the ground
+     * Whether the player was on the ground at the corrected tick.
      */
-    public boolean onGround;
-
+    private boolean onGround;
     /**
-     * The tick which is being corrected by the server.
-     *
-     * @param tick to be corrected
-     * @return to be corrected
+     * The movement tick being corrected by the server.
      */
-    public long tick;
-
+    private long tick;
     /**
-     * @since 649
+     * The type of prediction that is being corrected.
      *
-     * The type of prediction player sends.
+     * @since v649
      */
-    public PredictionType predictionType = PredictionType.PLAYER;
-
+    private PredictionType predictionType = PredictionType.PLAYER;
     /**
-     * @since 671
+     * The player or vehicle rotation at the corrected tick.
      *
-     * The rotation of the vehicle.
+     * @since v671
      */
-    public Vector2f vehicleRotation;
-
+    private Vector2f vehicleRotation;
     /**
+     * The angular velocity of the vehicle that the rider is riding.
+     *
      * @since v712
      */
-    public Float vehicleAngularVelocity;
+    private Float vehicleAngularVelocity;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -86,4 +71,3 @@ public class CorrectPlayerMovePredictionPacket implements BedrockPacket {
         }
     }
 }
-

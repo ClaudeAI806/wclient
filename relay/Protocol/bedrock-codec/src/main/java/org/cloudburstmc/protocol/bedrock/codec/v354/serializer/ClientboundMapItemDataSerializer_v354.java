@@ -9,7 +9,7 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockPacketSerializer;
 import org.cloudburstmc.protocol.bedrock.data.MapDecoration;
 import org.cloudburstmc.protocol.bedrock.data.MapTrackedObject;
 import org.cloudburstmc.protocol.bedrock.packet.ClientboundMapItemDataPacket;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 import java.util.List;
 
@@ -31,11 +31,13 @@ public class ClientboundMapItemDataSerializer_v354 implements BedrockPacketSeria
         if (colors != null && colors.length > 0) {
             type |= FLAG_TEXTURE_UPDATE;
         }
+
         List<MapDecoration> decorations = packet.getDecorations();
         List<MapTrackedObject> trackedObjects = packet.getTrackedObjects();
-        if (!decorations.isEmpty() && !trackedObjects.isEmpty()) {
+        if (!decorations.isEmpty() || !trackedObjects.isEmpty()) {
             type |= FLAG_DECORATION_UPDATE;
         }
+
         LongList trackedEntityIds = packet.getTrackedEntityIds();
         if (!trackedEntityIds.isEmpty()) {
             type |= FLAG_MAP_CREATION;
@@ -74,11 +76,11 @@ public class ClientboundMapItemDataSerializer_v354 implements BedrockPacketSeria
         }
 
         if ((type & FLAG_ALL) != 0) {
-            packet.setScale(buffer.readUnsignedByte());
+            packet.setScale(buffer.readByte());
         }
 
         if ((type & FLAG_DECORATION_UPDATE) != 0) {
-            this.writeMapDecorations(buffer, helper, packet);
+            this.readMapDecorations(buffer, helper, packet);
         }
 
         if ((type & FLAG_TEXTURE_UPDATE) != 0) {
@@ -107,13 +109,12 @@ public class ClientboundMapItemDataSerializer_v354 implements BedrockPacketSeria
 
         VarInts.writeUnsignedInt(buffer, trackedObjects.size());
         for (MapTrackedObject object : trackedObjects) {
+            buffer.writeIntLE(object.getType().ordinal());
             switch (object.getType()) {
                 case BLOCK:
-                    buffer.writeIntLE(object.getType().ordinal());
                     helper.writeBlockPosition(buffer, object.getPosition());
                     break;
                 case ENTITY:
-                    buffer.writeIntLE(object.getType().ordinal());
                     VarInts.writeLong(buffer, object.getEntityId());
                     break;
             }
@@ -121,12 +122,12 @@ public class ClientboundMapItemDataSerializer_v354 implements BedrockPacketSeria
 
         VarInts.writeUnsignedInt(buffer, decorations.size());
         for (MapDecoration decoration : decorations) {
-            buffer.writeByte(decoration.getImage());
-            buffer.writeByte(decoration.getRotation());
-            buffer.writeByte(decoration.getXOffset());
-            buffer.writeByte(decoration.getYOffset());
-            helper.writeString(buffer, decoration.getLabel());
-            VarInts.writeUnsignedInt(buffer, decoration.getColor());
+            buffer.writeByte(decoration.image());
+            buffer.writeByte(decoration.rotation());
+            buffer.writeByte(decoration.xOffset());
+            buffer.writeByte(decoration.yOffset());
+            helper.writeString(buffer, decoration.label());
+            VarInts.writeUnsignedInt(buffer, decoration.color());
         }
     }
 

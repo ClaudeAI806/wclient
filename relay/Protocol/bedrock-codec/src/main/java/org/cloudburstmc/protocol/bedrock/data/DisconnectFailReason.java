@@ -1,5 +1,8 @@
 package org.cloudburstmc.protocol.bedrock.data;
 
+/**
+ * Enumerates disconnect fail reason values used in the Bedrock protocol.
+ */
 public enum DisconnectFailReason {
     UNKNOWN,
     CANT_CONNECT_NO_INTERNET,
@@ -93,8 +96,9 @@ public enum DisconnectFailReason {
     /**
      * @deprecated since v685
      */
+    @Deprecated
     REALMS_SESSION_NOT_FOUND_DEPRECATED,
-    BAD_PACKET,    
+    BAD_PACKET,
     CONN_FAILED_TO_CREATE_OFFER,
     CONN_FAILED_TO_CREATE_ANSWER,
     CONN_FAILED_TO_SET_LOCAL_DESCRIPTION,
@@ -152,5 +156,109 @@ public enum DisconnectFailReason {
     /**
      * @since v859
      */
-    HOST_WITHOUT_KEYS
+    HOST_WITHOUT_KEYS,
+    /**
+     * @since v924
+     */
+    HOST_SIGNED_OUT,
+    /**
+     * @since v924
+     */
+    SCRIPT_WATCHDOG_EXCEPTION,
+    /**
+     * @since v924
+     */
+    SCRIPT_MEMORY_LIMIT_EXCEEDED,
+    /**
+     * @since v924
+     */
+    STORAGE_LOW_DURING_GAMEPLAY,
+    /**
+     * @since v924
+     */
+    STORAGE_FULL_DURING_GAMEPLAY,
+    /**
+     * @since v924
+     */
+    LEVEL_STORAGE_CORRUPTION,
+    /**
+     * @since v924
+     */
+    EDITION_MISMATCH_VANILLA_TO_EDU,
+    /**
+     * @since v924
+     */
+    EDITION_MISMATCH_EDU_TO_VANILLA,
+    /**
+     * @since v924
+     */
+    EDITOR_MISMATCH_EDITOR_TO_VANILLA,
+    /**
+     * @since v924
+     */
+    EDITOR_MISMATCH_VANILLA_TO_EDITOR,
+    /**
+     * @since v924
+     */
+    DENY_LISTED,
+    /**
+     * @since v975
+     */
+    NONCE_MISSING,
+    /**
+     * @since v975
+     */
+    NONCE_NOT_FOUND,
+    /**
+     * @since v975
+     */
+    NONCE_EXPIRED,
+    /**
+     * @since v975
+     */
+    NONCE_NOT_VALID,
+    /**
+     * @since v1001
+     */
+    HOST_DISCONNECTED,
+    /**
+     * @since v1001
+     */
+    EDITOR_JOIN_INTENT_POLICY_FAILURE,
+    /**
+     * @since v2168
+     */
+    NETHER_NET_IDENTITY_NOT_ALLOWED,
+    /**
+     * @since v2168
+     */
+    INVALID_NAME,
+    /**
+     * @since v2164
+     */
+    EXPIRED_TOKEN,
+    /**
+     * @since v2164
+     */
+    HOST_ACCEPTS_NO_TYPE_OF_AUTH,
+    /**
+     * @since v2164
+     */
+    NOT_AUTHENTICATED_FAST_FAIL,
+    /**
+     * @since v2164
+     */
+    EDITOR_NOT_ALLOWED,
+    /**
+     * @since v2192
+     */
+    MISSING_STRUCTURE_DATA,
+    /**
+     * @since v2192
+     */
+    UNSUPPORTED_TRANSPORT,
+    /**
+     * @since v2225
+     */
+    SUB_CLIENT_LOGIN_NOT_BOUND,
 }

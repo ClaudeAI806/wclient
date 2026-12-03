@@ -5,44 +5,46 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.protocol.bedrock.data.ClientboundDebugRendererType;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to add or clear client-side debug markers.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class ClientboundDebugRendererPacket implements BedrockPacket {
-
-    public ClientboundDebugRendererType debugMarkerType;
-
     /**
-     * Only used if {@link #debugMarkerType} is set to {@link ClientboundDebugRendererType#ADD_DEBUG_MARKER_CUBE}.
+     * The debug renderer action to perform.
      */
-    public String markerText;
+    private ClientboundDebugRendererType debugMarkerType;
     /**
-     * Only used if {@link #debugMarkerType} is set to {@link ClientboundDebugRendererType#ADD_DEBUG_MARKER_CUBE}.
+     * The label shown for an added debug cube.
      */
-    public Vector3f markerPosition;
+    private String markerText;
     /**
-     * Only used if {@link #debugMarkerType} is set to {@link ClientboundDebugRendererType#ADD_DEBUG_MARKER_CUBE}.
+     * The world position of an added debug cube.
      */
-    public float markerColorRed;
+    private Vector3f markerPosition;
     /**
-     * Only used if {@link #debugMarkerType} is set to {@link ClientboundDebugRendererType#ADD_DEBUG_MARKER_CUBE}.
+     * The red component of an added debug cube's color, in the range {@code 0.0-1.0}.
      */
-    public float markerColorGreen;
+    private float markerColorRed;
     /**
-     * Only used if {@link #debugMarkerType} is set to {@link ClientboundDebugRendererType#ADD_DEBUG_MARKER_CUBE}.
+     * The green component of an added debug cube's color, in the range {@code 0.0-1.0}.
      */
-    public float markerColorBlue;
+    private float markerColorGreen;
     /**
-     * Only used if {@link #debugMarkerType} is set to {@link ClientboundDebugRendererType#ADD_DEBUG_MARKER_CUBE}.
+     * The blue component of an added debug cube's color, in the range {@code 0.0-1.0}.
      */
-    public float markerColorAlpha;
+    private float markerColorBlue;
     /**
-     * Only used if {@link #debugMarkerType} is set to {@link ClientboundDebugRendererType#ADD_DEBUG_MARKER_CUBE}.
-     * In milliseconds.
+     * The alpha component of an added debug cube's color, in the range {@code 0.0-1.0}.
      */
-    public long markerDuration;
+    private float markerColorAlpha;
+    /**
+     * How long an added debug cube remains visible, in milliseconds.
+     */
+    private long markerDuration;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -63,4 +65,3 @@ public class ClientboundDebugRendererPacket implements BedrockPacket {
         }
     }
 }
-

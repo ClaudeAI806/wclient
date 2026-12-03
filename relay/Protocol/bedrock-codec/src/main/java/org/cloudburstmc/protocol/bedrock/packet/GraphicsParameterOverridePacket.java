@@ -3,14 +3,14 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.protocol.bedrock.data.GraphicsOverrideParameterType;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 import java.util.Map;
 
 /**
- * Sent from the server to the client when a server script changes the rendering settings
+ * Sent by the server to override graphics parameters on the client.
  *
  * @since v859
  */
@@ -18,11 +18,43 @@ import java.util.Map;
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class GraphicsParameterOverridePacket implements BedrockPacket {
-
-    public String biomeIdentifier;
-    public GraphicsOverrideParameterType parameterType;
-    public Map<Float, Vector3f> values;
-    public boolean reset;
+    /**
+     * BiomeIdentifier is the identifier of the biome for which the parameters apply.
+     */
+    private String biomeIdentifier;
+    /**
+     * The type of parameter being overridden.
+     */
+    private GraphicsOverrideParameterType parameterType;
+    /**
+     * Keyframed parameter values to apply for this override.
+     */
+    private Map<Float, Vector3f> values;
+    /**
+     * Reset indicates whether to reset the parameters.
+     */
+    private boolean reset;
+    /**
+     * An optional single float graphics parameter to be overridden.
+     *
+     * @since v924
+     */
+    @Nullable
+    private Float floatValue;
+    /**
+     * An optional single Vec3 graphics parameter to be overridden.
+     *
+     * @since v924
+     */
+    @Nullable
+    private Vector3f vec3Value;
+    /**
+     * The optional identifier of the player for which the override parameter applies.
+     *
+     * @since v1001
+     */
+    @Nullable
+    private String playerIdentifier;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {

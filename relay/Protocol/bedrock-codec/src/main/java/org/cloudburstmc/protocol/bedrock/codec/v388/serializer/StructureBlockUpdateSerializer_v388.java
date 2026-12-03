@@ -9,7 +9,7 @@ import org.cloudburstmc.protocol.bedrock.data.structure.StructureBlockType;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureEditorData;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureRedstoneSaveMode;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureSettings;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class StructureBlockUpdateSerializer_v388 extends StructureBlockUpdateSerializer_v361 {
@@ -24,14 +24,14 @@ public class StructureBlockUpdateSerializer_v388 extends StructureBlockUpdateSer
         StructureBlockType type = StructureBlockType.from(VarInts.readInt(buffer));
         StructureSettings settings = helper.readStructureSettings(buffer);
         StructureRedstoneSaveMode redstoneSaveMode = StructureRedstoneSaveMode.from(VarInts.readInt(buffer));
-        return new StructureEditorData(name, "", dataField, includingPlayers, boundingBoxVisible, type, settings,
-                redstoneSaveMode);
+        return new StructureEditorData(name, includingPlayers, boundingBoxVisible, type, settings, dataField,
+                redstoneSaveMode, "");
     }
 
     @Override
     protected void writeEditorData(ByteBuf buffer, BedrockCodecHelper helper, StructureEditorData data) {
         super.writeEditorData(buffer, helper, data);
 
-        VarInts.writeInt(buffer, data.getRedstoneSaveMode().ordinal());
+        VarInts.writeInt(buffer, data.redstoneSaveMode().ordinal());
     }
 }

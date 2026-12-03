@@ -3,13 +3,18 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to tell the client which entity type most recently damaged the player.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class SetLastHurtByPacket implements BedrockPacket {
-    public int entityTypeId;
+    /**
+     * The numeric entity type ID of the last attacker.
+     */
+    private int entityTypeId;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -29,4 +34,3 @@ public class SetLastHurtByPacket implements BedrockPacket {
         }
     }
 }
-

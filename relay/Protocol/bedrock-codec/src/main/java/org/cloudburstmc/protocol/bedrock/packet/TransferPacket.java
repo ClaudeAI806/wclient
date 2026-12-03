@@ -3,18 +3,36 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.common.PacketSignal;
+import org.cloudburstmc.protocol.bedrock.data.GatheringsConfigurationJoinInfo;
 
+/**
+ * Sent by the server to transfer a player from the current server to another. Doing so will fully
+ * disconnect the client, bring it back to the main menu and make it connect to the next server.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class TransferPacket implements BedrockPacket {
-    public String address;
-    public int port;
     /**
+     * The address of the new server, which might be either a hostname or an actual IP address.
+     */
+    private String address;
+    /**
+     * The UDP port of the new server.
+     */
+    private int port;
+    /**
+     * A flag with currently unknown purpose that was added alongside newer transfer behaviour.
+     *
      * @since v729
      */
-    public boolean reloadWorld;
+    private boolean reloadWorld;
+    /**
+     * Optional Gatherings experience metadata that the client should use for this transfer.
+     *
+     * @since v2168
+     */
+    private GatheringsConfigurationJoinInfo gatheringsConfigurationJoinInfo;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -34,4 +52,3 @@ public class TransferPacket implements BedrockPacket {
         }
     }
 }
-

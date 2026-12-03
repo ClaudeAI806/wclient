@@ -7,8 +7,8 @@ import org.cloudburstmc.protocol.bedrock.data.definitions.SimpleNamedDefinition
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket
 import org.cloudburstmc.protocol.bedrock.packet.CameraPresetsPacket
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket
-import org.cloudburstmc.protocol.common.NamedDefinition
-import org.cloudburstmc.protocol.common.SimpleDefinitionRegistry
+import org.cloudburstmc.protocol.bedrock.definition.NamedDefinition
+import org.cloudburstmc.protocol.bedrock.definition.SimpleDefinitionRegistry
 
 @Suppress("MemberVisibilityCanBePrivate")
 class GamingPacketHandler(

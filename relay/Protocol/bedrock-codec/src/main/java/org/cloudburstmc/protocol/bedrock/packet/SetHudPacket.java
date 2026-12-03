@@ -6,19 +6,26 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.protocol.bedrock.data.HudElement;
 import org.cloudburstmc.protocol.bedrock.data.HudVisibility;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 import java.util.Set;
 
 /**
+ * Sent by the server to set the visibility of individual HUD elements on the client.
+ *
  * @since v649
  */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class SetHudPacket implements BedrockPacket {
-    public final Set<HudElement> elements = new ObjectOpenHashSet<>();
-    public HudVisibility visibility;
+    /**
+     * The HUD elements affected by this update.
+     */
+    private final Set<HudElement> elements = new ObjectOpenHashSet<>();
+    /**
+     * The visibility state to apply to the selected HUD elements.
+     */
+    private HudVisibility visibility;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -39,4 +46,3 @@ public class SetHudPacket implements BedrockPacket {
         }
     }
 }
-

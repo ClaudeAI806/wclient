@@ -8,6 +8,7 @@ import org.cloudburstmc.nbt.NBTOutputStream;
 import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.protocol.bedrock.codec.EntityDataTypeMap;
 import org.cloudburstmc.protocol.bedrock.codec.v428.BedrockCodecHelper_v428;
+import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerSlotType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
@@ -16,16 +17,16 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action.ItemStackRequestActionType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventoryActionData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventorySource;
-import org.cloudburstmc.protocol.common.util.TypeMap;
-import org.cloudburstmc.protocol.common.util.VarInts;
-import org.cloudburstmc.protocol.common.util.stream.LittleEndianByteBufInputStream;
-import org.cloudburstmc.protocol.common.util.stream.LittleEndianByteBufOutputStream;
+import org.cloudburstmc.protocol.bedrock.util.TypeMap;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.stream.LittleEndianByteBufInputStream;
+import org.cloudburstmc.protocol.bedrock.util.stream.LittleEndianByteBufOutputStream;
 
 import java.io.IOException;
 import java.util.List;
 
 import static java.util.Objects.requireNonNull;
-import static org.cloudburstmc.protocol.common.util.Preconditions.checkArgument;
+import static org.cloudburstmc.protocol.bedrock.util.Preconditions.checkArgument;
 
 public class BedrockCodecHelper_v431 extends BedrockCodecHelper_v428 {
 
@@ -79,7 +80,7 @@ public class BedrockCodecHelper_v431 extends BedrockCodecHelper_v428 {
                 canBreak[i] = stream.readUTFMaxLen(this.encodingSettings.maxItemStackTagLength());
             }
 
-            if (definition != null && BLOCKING_ID.equals(definition.getIdentifier())) {
+            if (definition != null && BLOCKING_ID.equals(definition.identifier())) {
                 blockingTicks = stream.readLong();
             }
         } catch (IOException e) {
@@ -155,7 +156,7 @@ public class BedrockCodecHelper_v431 extends BedrockCodecHelper_v428 {
                 canBreak[i] = stream.readUTFMaxLen(this.encodingSettings.maxItemStackTagLength());
             }
 
-            if (definition != null && BLOCKING_ID.equals(definition.getIdentifier())) {
+            if (definition != null && BLOCKING_ID.equals(definition.identifier())) {
                 blockingTicks = stream.readLong();
             }
         } catch (IOException e) {
@@ -200,12 +201,14 @@ public class BedrockCodecHelper_v431 extends BedrockCodecHelper_v428 {
             buffer.writeByte(0);
             return;
         }
-        VarInts.writeInt(buffer, definition.getRuntimeId());
+        VarInts.writeInt(buffer, definition.runtimeId());
 
         // Write damage and count
         buffer.writeShortLE(item.getCount());
         VarInts.writeUnsignedInt(buffer, item.getDamage());
-        VarInts.writeInt(buffer, item.getBlockDefinition() == null ? 0 : item.getBlockDefinition().getRuntimeId());
+
+        BlockDefinition blockDefinition;
+        VarInts.writeInt(buffer, (blockDefinition = item.getBlockDefinition()) == null ? 0 : blockDefinition.runtimeId());
 
         ByteBuf userDataBuf = ByteBufAllocator.DEFAULT.ioBuffer();
         try (LittleEndianByteBufOutputStream stream = new LittleEndianByteBufOutputStream(userDataBuf);
@@ -230,7 +233,7 @@ public class BedrockCodecHelper_v431 extends BedrockCodecHelper_v428 {
                 stream.writeUTF(aCanBreak);
             }
 
-            if (BLOCKING_ID.equals(definition.getIdentifier())) {
+            if (BLOCKING_ID.equals(definition.identifier())) {
                 stream.writeLong(item.getBlockingTicks());
             }
 
@@ -254,7 +257,7 @@ public class BedrockCodecHelper_v431 extends BedrockCodecHelper_v428 {
             buffer.writeByte(0);
             return;
         }
-        VarInts.writeInt(buffer, definition.getRuntimeId());
+        VarInts.writeInt(buffer, definition.runtimeId());
 
         // Write damage and count
         buffer.writeShortLE(item.getCount());
@@ -265,7 +268,8 @@ public class BedrockCodecHelper_v431 extends BedrockCodecHelper_v428 {
             VarInts.writeInt(buffer, item.getNetId());
         }
 
-        VarInts.writeInt(buffer, item.getBlockDefinition() == null ? 0 : item.getBlockDefinition().getRuntimeId());
+        BlockDefinition blockDefinition;
+        VarInts.writeInt(buffer, (blockDefinition = item.getBlockDefinition()) == null ? 0 : blockDefinition.runtimeId());
 
         ByteBuf userDataBuf = ByteBufAllocator.DEFAULT.ioBuffer();
         try (LittleEndianByteBufOutputStream stream = new LittleEndianByteBufOutputStream(userDataBuf);
@@ -290,7 +294,7 @@ public class BedrockCodecHelper_v431 extends BedrockCodecHelper_v428 {
                 stream.writeUTF(aCanBreak);
             }
 
-            if (BLOCKING_ID.equals(definition.getIdentifier())) {
+            if (BLOCKING_ID.equals(definition.identifier())) {
                 stream.writeLong(item.getBlockingTicks());
             }
 
@@ -324,10 +328,10 @@ public class BedrockCodecHelper_v431 extends BedrockCodecHelper_v428 {
     @Override
     public void writeInventoryActions(ByteBuf buffer, List<InventoryActionData> actions, boolean hasNetworkIds) {
         this.writeArray(buffer, actions, (buf, helper, action) -> {
-            writeSource(buf, action.getSource());
-            VarInts.writeUnsignedInt(buf, action.getSlot());
-            helper.writeItem(buf, action.getFromItem());
-            helper.writeItem(buf, action.getToItem());
+            writeSource(buf, action.source());
+            VarInts.writeUnsignedInt(buf, action.slot());
+            helper.writeItem(buf, action.fromItem());
+            helper.writeItem(buf, action.toItem());
         });
     }
 
@@ -335,7 +339,8 @@ public class BedrockCodecHelper_v431 extends BedrockCodecHelper_v428 {
     protected ItemStackRequestAction readRequestActionData(ByteBuf byteBuf, ItemStackRequestActionType type) {
         if (type == ItemStackRequestActionType.CRAFT_RESULTS_DEPRECATED) {
             return new CraftResultsDeprecatedAction(
-                    this.readArray(byteBuf, new ItemData[0], this::readItemInstance),
+                    this.readArray(byteBuf, new ItemData[0], this::readItemInstance,
+                            this.getEncodingSettings().maxCraftResults()),
                     byteBuf.readUnsignedByte()
             );
         } else {
@@ -346,8 +351,8 @@ public class BedrockCodecHelper_v431 extends BedrockCodecHelper_v428 {
     @Override
     protected void writeRequestActionData(ByteBuf byteBuf, ItemStackRequestAction action) {
         if (action.getType() == ItemStackRequestActionType.CRAFT_RESULTS_DEPRECATED) {
-            this.writeArray(byteBuf, ((CraftResultsDeprecatedAction) action).getResultItems(), this::writeItemInstance);
-            byteBuf.writeByte(((CraftResultsDeprecatedAction) action).getTimesCrafted());
+            this.writeArray(byteBuf, ((CraftResultsDeprecatedAction) action).resultItems(), this::writeItemInstance);
+            byteBuf.writeByte(((CraftResultsDeprecatedAction) action).timesCrafted());
         } else {
             super.writeRequestActionData(byteBuf, action);
         }

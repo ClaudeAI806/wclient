@@ -6,17 +6,29 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.math.vector.Vector3i;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 import java.util.List;
 
+/**
+ * Sent by the server to make an explosion happen. The explosion will break all blocks in the packet
+ * client-side.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class ExplodePacket implements BedrockPacket {
-    public final List<Vector3i> records = new ObjectArrayList<>();
-    public Vector3f position;
-    public float radius;
+    /**
+     * The block offsets that should be broken client-side as part of the explosion effect.
+     */
+    private final List<Vector3i> records = new ObjectArrayList<>();
+    /**
+     * The center position of the explosion.
+     */
+    private Vector3f position;
+    /**
+     * The explosion radius, encoded on the network in steps of {@code 1/32} of a block.
+     */
+    private float radius;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -36,4 +48,3 @@ public class ExplodePacket implements BedrockPacket {
         }
     }
 }
-

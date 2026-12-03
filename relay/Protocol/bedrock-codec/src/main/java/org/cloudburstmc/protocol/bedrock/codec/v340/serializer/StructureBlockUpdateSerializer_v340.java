@@ -9,7 +9,7 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockPacketSerializer;
 import org.cloudburstmc.protocol.bedrock.data.structure.*;
 import org.cloudburstmc.protocol.bedrock.packet.StructureBlockUpdatePacket;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class StructureBlockUpdateSerializer_v340 implements BedrockPacketSerializer<StructureBlockUpdatePacket> {
@@ -18,33 +18,33 @@ public class StructureBlockUpdateSerializer_v340 implements BedrockPacketSeriali
     @Override
     public void serialize(ByteBuf buffer, BedrockCodecHelper helper, StructureBlockUpdatePacket packet) {
         StructureEditorData editorData = packet.getEditorData();
-        StructureSettings settings = editorData.getSettings();
+        StructureSettings settings = editorData.settings();
 
         helper.writeBlockPosition(buffer, packet.getBlockPosition());
-        VarInts.writeUnsignedInt(buffer, editorData.getType().ordinal());
+        VarInts.writeUnsignedInt(buffer, editorData.type().ordinal());
         // Structure Editor Data start
-        helper.writeString(buffer, editorData.getName());
-        helper.writeString(buffer, editorData.getName());
-        helper.writeBlockPosition(buffer, settings.getOffset());
-        helper.writeBlockPosition(buffer, settings.getSize());
-        buffer.writeBoolean(!settings.isIgnoringEntities());
-        buffer.writeBoolean(settings.isIgnoringBlocks());
-        buffer.writeBoolean(editorData.isIncludingPlayers());
+        helper.writeString(buffer, editorData.name());
+        helper.writeString(buffer, editorData.name());
+        helper.writeBlockPosition(buffer, settings.offset());
+        helper.writeBlockPosition(buffer, settings.size());
+        buffer.writeBoolean(!settings.ignoringEntities());
+        buffer.writeBoolean(settings.ignoringBlocks());
+        buffer.writeBoolean(editorData.includingPlayers());
         buffer.writeBoolean(false); // show air
         // Structure Settings start
-        buffer.writeFloatLE(settings.getIntegrityValue());
-        VarInts.writeUnsignedInt(buffer, settings.getIntegritySeed());
-        VarInts.writeUnsignedInt(buffer, settings.getMirror().ordinal());
-        VarInts.writeUnsignedInt(buffer, settings.getRotation().ordinal());
-        buffer.writeBoolean(settings.isIgnoringEntities());
+        buffer.writeFloatLE(settings.integrityValue());
+        VarInts.writeUnsignedInt(buffer, settings.integritySeed());
+        VarInts.writeUnsignedInt(buffer, settings.mirror().ordinal());
+        VarInts.writeUnsignedInt(buffer, settings.rotation().ordinal());
+        buffer.writeBoolean(settings.ignoringEntities());
         buffer.writeBoolean(true); // ignore structure blocks
-        Vector3i min = packet.getBlockPosition().add(settings.getOffset());
+        Vector3i min = packet.getBlockPosition().add(settings.offset());
         helper.writeVector3i(buffer, min);
-        Vector3i max = min.add(settings.getSize());
+        Vector3i max = min.add(settings.size());
         helper.writeVector3i(buffer, max);
         // Structure Settings end
         // Structure Editor Data end
-        buffer.writeBoolean(editorData.isBoundingBoxVisible());
+        buffer.writeBoolean(editorData.boundingBoxVisible());
         buffer.writeBoolean(packet.isPowered());
     }
 
@@ -74,11 +74,10 @@ public class StructureBlockUpdateSerializer_v340 implements BedrockPacketSeriali
         // Structure Editor Data end
         boolean boundingBoxVisible = buffer.readBoolean();
 
-        StructureSettings settings = new StructureSettings("", ignoreEntities, ignoreBlocks, true, size, offset,
-                -1, rotation, mirror, StructureAnimationMode.NONE, 0f,
-                structureIntegrity, integritySeed, Vector3f.ZERO);
-        StructureEditorData editorData = new StructureEditorData(name, "", dataField, includePlayers, boundingBoxVisible,
-                structureType, settings, StructureRedstoneSaveMode.SAVES_TO_DISK);
+        StructureSettings settings = new StructureSettings(ignoreEntities, ignoreBlocks, size, offset, rotation, mirror,
+                structureIntegrity, integritySeed, "", -1, Vector3f.ZERO, StructureAnimationMode.NONE, 0f, true);
+        StructureEditorData editorData = new StructureEditorData(name, includePlayers, boundingBoxVisible, structureType,
+                settings, dataField, StructureRedstoneSaveMode.SAVES_TO_DISK, "");
 
         packet.setEditorData(editorData);
         packet.setPowered(buffer.readBoolean());

@@ -6,24 +6,42 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.protocol.bedrock.data.inventory.CraftingType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 import java.util.List;
 import java.util.UUID;
 
 /**
- * @since since v630
+ * Sent by the client when it crafts a particular item. This packet may be fully ignored, as the
+ * InventoryTransaction packet provides all the information required.
+ *
+ * @since v630
+ * @deprecated Use {@link InventoryTransactionPacket} instead.
  */
-@Deprecated
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
+@Deprecated
 public class CraftingEventPacket implements BedrockPacket {
-    public final List<ItemData> inputs = new ObjectArrayList<>();
-    public final List<ItemData> outputs = new ObjectArrayList<>();
-    public byte containerId;
-    public CraftingType type;
-    public UUID uuid;
+    /**
+     * The item stacks consumed by the crafting action.
+     */
+    private final List<ItemData> inputs = new ObjectArrayList<>();
+    /**
+     * The item stacks produced by the crafting action.
+     */
+    private final List<ItemData> outputs = new ObjectArrayList<>();
+    /**
+     * The container window ID where crafting took place.
+     */
+    private byte containerId;
+    /**
+     * The crafting context used for the recipe.
+     */
+    private CraftingType type;
+    /**
+     * The UUID of the crafted recipe.
+     */
+    private UUID uuid;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -43,4 +61,3 @@ public class CraftingEventPacket implements BedrockPacket {
         }
     }
 }
-

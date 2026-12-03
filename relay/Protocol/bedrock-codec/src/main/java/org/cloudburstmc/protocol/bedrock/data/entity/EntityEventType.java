@@ -1,5 +1,9 @@
 package org.cloudburstmc.protocol.bedrock.data.entity;
 
+/**
+ * Enumerates the entity-event opcodes used by {@link
+ * org.cloudburstmc.protocol.bedrock.packet.EntityEventPacket}.
+ */
 public enum EntityEventType {
     NONE,
     JUMP,
@@ -79,5 +83,9 @@ public enum EntityEventType {
     /**
      * @since v898
      */
-    KINETIC_DAMAGE_DEALT
+    KINETIC_DAMAGE_DEALT,
+    /**
+     * @since v975
+     */
+    HURT_WITHOUT_RECEIVING_DAMAGE
 }

@@ -3,26 +3,39 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.bedrock.data.CodeBuilderCategoryType;
-import org.cloudburstmc.protocol.bedrock.data.CodeBuilderCodeStatus;
-import org.cloudburstmc.protocol.bedrock.data.CodeBuilderOperationType;
-import org.cloudburstmc.protocol.common.PacketSignal;
+import org.cloudburstmc.protocol.bedrock.data.codebuilder.CodeBuilderCategoryType;
+import org.cloudburstmc.protocol.bedrock.data.codebuilder.CodeBuilderCodeStatus;
+import org.cloudburstmc.protocol.bedrock.data.codebuilder.CodeBuilderOperationType;
 
+/**
+ * An Education Edition packet sent by the client to the server to run an operation with a code
+ * builder.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class CodeBuilderSourcePacket implements BedrockPacket {
-
-    public CodeBuilderOperationType operation;
-    public CodeBuilderCategoryType category;
     /**
+     * Distinguishes the Code Builder operation being performed.
+     */
+    private CodeBuilderOperationType operation;
+    /**
+     * Distinguishes the category of the Code Builder operation being performed.
+     */
+    private CodeBuilderCategoryType category;
+    /**
+     * Legacy string payload associated with the operation.
+     *
      * @deprecated since v685
      */
-    public String value;
+    @Deprecated
+    private String value;
     /**
+     * The current Code Builder status reported with the operation.
+     *
      * @since v685
      */
-    public CodeBuilderCodeStatus codeStatus;
+    private CodeBuilderCodeStatus codeStatus;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -43,4 +56,3 @@ public class CodeBuilderSourcePacket implements BedrockPacket {
         }
     }
 }
-

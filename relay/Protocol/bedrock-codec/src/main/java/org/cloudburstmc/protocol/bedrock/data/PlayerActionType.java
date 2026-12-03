@@ -1,5 +1,8 @@
 package org.cloudburstmc.protocol.bedrock.data;
 
+/**
+ * Enumerates player action type values used in the Bedrock protocol.
+ */
 public enum PlayerActionType {
     START_BREAK,
     ABORT_BREAK,
@@ -74,5 +77,10 @@ public enum PlayerActionType {
     /**
      * @since v748
      */
-    START_USING_ITEM
+    START_USING_ITEM,
+    /**
+     * @since v2168
+     */
+    INTERNAL_UPDATE,
+    COUNT
 }

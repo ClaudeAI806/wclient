@@ -1,16 +1,20 @@
 package org.cloudburstmc.protocol.bedrock.data.skin;
 
-import lombok.*;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.ToString;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.util.Objects;
 
+/**
+ * Represents image data used in the Bedrock protocol.
+ */
 @Getter
 @ToString(exclude = {"image"})
 @EqualsAndHashCode(doNotUseGetters = true)
-@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public class ImageData {
     public static final ImageData EMPTY = new ImageData(0, 0, new byte[0]);
 
@@ -21,11 +25,30 @@ public class ImageData {
     public static final int SKIN_128_64_SIZE = 128 * 64 * PIXEL_SIZE;
     public static final int SKIN_128_128_SIZE = 128 * 128 * PIXEL_SIZE;
     public static final int SKIN_PERSONA_SIZE = 256 * 256 * PIXEL_SIZE;
-    public static final int ANIMATION_SIZE = 1024 * 1024; // 1 MB
+    public static final int ANIMATION_SIZE = 1024 * 1024 * PIXEL_SIZE; // 4 MB
 
-    private final int width;
-    private final int height;
+    /**
+     * The image.
+     */
     private final byte[] image;
+    /**
+     * The width.
+     *
+     * @since v388
+     */
+    private final int width;
+    /**
+     * The height.
+     *
+     * @since v388
+     */
+    private final int height;
+
+    ImageData(int width, int height, byte[] image) {
+        this.image = image;
+        this.width = width;
+        this.height = height;
+    }
 
     public static ImageData of(int width, int height, byte[] image) {
         Objects.requireNonNull(image, "image");
@@ -49,6 +72,29 @@ public class ImageData {
                 return new ImageData(256, 256, image);
             default:
                 throw new IllegalArgumentException("Invalid skin length");
+        }
+    }
+
+    /**
+     * Accepts an empty image or an RGBA byte array matching a supported skin size.
+     *
+     * @param image the image bytes, possibly null
+     * @return false for null or an unsupported byte count
+     */
+    public static boolean isValidImage(byte[] image) {
+        if (image == null) {
+            return false;
+        }
+        switch (image.length) {
+            case 0:
+            case SINGLE_SKIN_SIZE:
+            case DOUBLE_SKIN_SIZE:
+            case SKIN_128_64_SIZE:
+            case SKIN_128_128_SIZE:
+            case SKIN_PERSONA_SIZE:
+                return true;
+            default:
+                return false;
         }
     }
 

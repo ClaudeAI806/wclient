@@ -3,13 +3,18 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to open an Xbox Live profile on the client.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class ShowProfilePacket implements BedrockPacket {
-    public String xuid;
+    /**
+     * The XUID of the profile to show.
+     */
+    private String xuid;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -29,4 +34,3 @@ public class ShowProfilePacket implements BedrockPacket {
         }
     }
 }
-

@@ -1,12 +1,12 @@
 package org.cloudburstmc.protocol.bedrock.codec.v786.serializer;
 
+import io.netty.buffer.ByteBuf;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import io.netty.buffer.ByteBuf;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockPacketSerializer;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerUpdateEntityOverridesPacket;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PlayerUpdateEntityOverridesSerializer_v786 implements BedrockPacketSerializer<PlayerUpdateEntityOverridesPacket> {

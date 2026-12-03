@@ -5,38 +5,50 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.protocol.bedrock.annotation.Incompressible;
 import org.cloudburstmc.protocol.bedrock.data.PacketCompressionAlgorithm;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to update a variety of network settings. These settings modify the way packets
+ * are sent over the network stack.
+ */
 @Data
 @Incompressible
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class NetworkSettingsPacket implements BedrockPacket {
     /**
-     * The smallest amount of bytes that should be compressed by the client. 0-65535
+     * The minimum packet size, in bytes, that should be compressed before it is sent. Packets
+     * smaller than this threshold are left uncompressed, and a value of {@code 0} disables packet
+     * compression entirely.
      */
-    public int compressionThreshold;
+    private int compressionThreshold;
     /**
-     * Set the compression type to be used on the connection.
-     *
-     * @since v551
-     */
-    public PacketCompressionAlgorithm compressionAlgorithm;
-    /**
-     * Enable client throttling of players out of the threshold. Players out of the threshold will not be ticked on the
-     * client, reducing the performance hit on lower end devices when in densely populated areas.
+     * The compression algorithm used for packets on this connection.
      *
      * @since v554
      */
-    public boolean clientThrottleEnabled;
+    private PacketCompressionAlgorithm compressionAlgorithm;
     /**
+     * Specifies if the client should throttle remote players once the player count exceeds
+     * {@link #clientThrottleThreshold}. Players outside the retained set are not ticked client-side,
+     * which reduces the performance hit on lower-end devices in crowded areas.
+     *
      * @since v554
      */
-    public int clientThrottleThreshold;
+    private boolean clientThrottleEnabled;
     /**
+     * The threshold for client throttling. If the number of players exceeds this value, the client
+     * will throttle players.
+     *
      * @since v554
      */
-    public float clientThrottleScalar;
+    private int clientThrottleThreshold;
+    /**
+     * The scalar for client throttling. The scalar is the amount of players that are ticked when
+     * throttling is enabled.
+     *
+     * @since v554
+     */
+    private float clientThrottleScalar;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -56,4 +68,3 @@ public class NetworkSettingsPacket implements BedrockPacket {
         }
     }
 }
-

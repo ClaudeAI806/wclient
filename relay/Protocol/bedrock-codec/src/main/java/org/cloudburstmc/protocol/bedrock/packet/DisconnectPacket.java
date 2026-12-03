@@ -4,19 +4,38 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.protocol.bedrock.data.DisconnectFailReason;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to disconnect the client, optionally showing a message on the disconnection
+ * screen.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class DisconnectPacket implements BedrockPacket {
-    public DisconnectFailReason reason = DisconnectFailReason.UNKNOWN;
-    public boolean messageSkipped;
-    public CharSequence kickMessage;
     /**
+     * Specifies if the disconnection screen should be hidden and the client should return straight
+     * to the main menu.
+     */
+    private boolean messageSkipped;
+    /**
+     * The message shown on the disconnection screen when the screen is not skipped.
+     */
+    private String kickMessage;
+    /**
+     * The reason for the disconnection. This affects the error code displayed on the Ore UI
+     * disconnection screen.
+     *
+     * @since v622
+     */
+    private DisconnectFailReason reason = DisconnectFailReason.UNKNOWN;
+    /**
+     * A filtered version of Message with all the profanity removed. The client will use this over
+     * Message if this field is not empty and they have the "Filter Profanity" setting enabled.
+     *
      * @since v712
      */
-    public CharSequence filteredMessage = "";
+    private String filteredMessage = "";
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -35,21 +54,4 @@ public class DisconnectPacket implements BedrockPacket {
             throw new AssertionError(e);
         }
     }
-
-    public String getKickMessage() {
-        return getKickMessage(String.class);
-    }
-
-    public <T extends CharSequence> T getKickMessage(Class<T> type) {
-        return type.cast(kickMessage);
-    }
-
-    public String getFilteredMessage() {
-        return getFilteredMessage(String.class);
-    }
-
-    public <T extends CharSequence> T getFilteredMessage(Class<T> type) {
-        return type.cast(filteredMessage);
-    }
 }
-

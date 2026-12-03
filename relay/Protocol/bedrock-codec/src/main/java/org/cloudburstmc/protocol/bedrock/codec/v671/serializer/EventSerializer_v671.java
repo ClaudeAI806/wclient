@@ -5,7 +5,7 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.bedrock.codec.v589.serializer.EventSerializer_v589;
 import org.cloudburstmc.protocol.bedrock.data.event.EntityInteractEventData;
 import org.cloudburstmc.protocol.bedrock.data.event.EventData;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 public class EventSerializer_v671 extends EventSerializer_v589 {
     public static final EventSerializer_v671 INSTANCE = new EventSerializer_v671();
@@ -23,10 +23,10 @@ public class EventSerializer_v671 extends EventSerializer_v589 {
     @Override
     protected void writeEntityInteract(ByteBuf buffer, BedrockCodecHelper helper, EventData eventData) {
         EntityInteractEventData event = (EntityInteractEventData) eventData;
-        VarInts.writeLong(buffer, event.getInteractedEntityID());
-        VarInts.writeInt(buffer, event.getInteractionType());
-        VarInts.writeInt(buffer, event.getLegacyEntityTypeId());
-        VarInts.writeInt(buffer, event.getVariant());
-        buffer.writeByte(event.getPaletteColor());
+        VarInts.writeLong(buffer, event.interactedEntityID());
+        VarInts.writeInt(buffer, event.interactionType());
+        VarInts.writeInt(buffer, event.legacyEntityTypeId());
+        VarInts.writeInt(buffer, event.variant());
+        buffer.writeByte(event.paletteColor());
     }
 }

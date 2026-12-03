@@ -1,5 +1,8 @@
 package org.cloudburstmc.protocol.bedrock.data;
 
+/**
+ * Enumerates particle type values used in the Bedrock protocol.
+ */
 public enum ParticleType implements LevelEventType {
     UNDEFINED,
     BUBBLE,
@@ -119,27 +122,55 @@ public enum ParticleType implements LevelEventType {
      */
     WOLF_ARMOR_BREAK,
     /**
-     * @since 685
+     * @since v685
      */
     OMINOUS_ITEM_SPAWNER,
     /**
-     * @since 766
+     * @since v766
      */
     CREAKING_CRUMBLE,
     /**
-     * @since 766
+     * @since v766
      */
     PALE_OAK_LEAVES,
     /**
-     * @since 766
+     * @since v766
      */
     EYEBLOSSOM_OPEN,
     /**
-     * @since 766
+     * @since v766
      */
     EYEBLOSSOM_CLOSE,
     /**
-     * @since v843
+     * @since v844
      */
-    GREEN_FLAME
+    GREEN_FLAME,
+    /**
+     * @since v944
+     */
+    PAUSE_MOB_GROWTH,
+    /**
+     * @since v944
+     */
+    RESET_MOB_GROWTH,
+    /**
+     * @since v975
+     */
+    SULFUR_CUBE,
+    /**
+     * @since v2168
+     */
+    ORANGE_POPLAR_LEAVES,
+    /**
+     * @since v2168
+     */
+    RED_POPLAR_LEAVES,
+    /**
+     * @since v2168
+     */
+    YELLOW_POPLAR_LEAVES,
+    /**
+     * @since v2225
+     */
+    ICE_BALL_BREAK,
 }

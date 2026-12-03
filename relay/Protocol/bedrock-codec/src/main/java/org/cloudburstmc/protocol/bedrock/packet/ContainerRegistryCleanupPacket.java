@@ -5,18 +5,20 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.protocol.bedrock.data.inventory.FullContainerName;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 import java.util.List;
 
+/**
+ * Sent by the server to trigger a client-side cleanup of the dynamic container registry.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class ContainerRegistryCleanupPacket implements BedrockPacket {
     /**
-     * A list of full containers to cleanup.
+     * The dynamic container entries that should be removed from the client's registry.
      */
-    public final List<FullContainerName> containers = new ObjectArrayList<>();
+    private final List<FullContainerName> containers = new ObjectArrayList<>();
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {

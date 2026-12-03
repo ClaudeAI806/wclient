@@ -10,7 +10,7 @@ import org.cloudburstmc.protocol.bedrock.data.skin.AnimatedTextureType;
 import org.cloudburstmc.protocol.bedrock.data.skin.AnimationData;
 import org.cloudburstmc.protocol.bedrock.data.skin.AnimationExpressionType;
 import org.cloudburstmc.protocol.bedrock.data.skin.ImageData;
-import org.cloudburstmc.protocol.common.util.TypeMap;
+import org.cloudburstmc.protocol.bedrock.util.TypeMap;
 
 import java.util.List;
 
@@ -25,7 +25,7 @@ public class BedrockCodecHelper_v419 extends BedrockCodecHelper_v407 {
 
     @Override
     public void readExperiments(ByteBuf buffer, List<ExperimentData> experiments) {
-        int count = buffer.readIntLE(); // Actually unsigned
+        int count = buffer.readIntLE(); // No size compression
         for (int i = 0; i < count; i++) {
             experiments.add(new ExperimentData(
                     this.readString(buffer),
@@ -39,8 +39,8 @@ public class BedrockCodecHelper_v419 extends BedrockCodecHelper_v407 {
         buffer.writeIntLE(experiments.size());
 
         for (ExperimentData experiment : experiments) {
-            this.writeString(buffer, experiment.getName());
-            buffer.writeBoolean(experiment.isEnabled());
+            this.writeString(buffer, experiment.name());
+            buffer.writeBoolean(experiment.enabled());
         }
     }
 
@@ -56,6 +56,6 @@ public class BedrockCodecHelper_v419 extends BedrockCodecHelper_v407 {
     @Override
     public void writeAnimationData(ByteBuf buffer, AnimationData animation) {
         super.writeAnimationData(buffer, animation);
-        buffer.writeIntLE(animation.getExpressionType().ordinal());
+        buffer.writeIntLE(animation.expressionType().ordinal());
     }
 }

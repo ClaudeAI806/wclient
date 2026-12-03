@@ -2,6 +2,7 @@ package org.cloudburstmc.protocol.bedrock.codec.v332;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufInputStream;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.cloudburstmc.nbt.NBTInputStream;
 import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.nbt.NbtUtils;
@@ -9,10 +10,11 @@ import org.cloudburstmc.protocol.bedrock.codec.EntityDataTypeMap;
 import org.cloudburstmc.protocol.bedrock.codec.v313.BedrockCodecHelper_v313;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
-import org.cloudburstmc.protocol.common.util.TypeMap;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.TypeMap;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 import java.io.IOException;
+import java.util.List;
 
 import static java.util.Objects.requireNonNull;
 
@@ -45,22 +47,18 @@ public class BedrockCodecHelper_v332 extends BedrockCodecHelper_v313 {
         } else if (nbtSize == -1) {
             int tagCount = buffer.readUnsignedByte();
             if (tagCount != 1) throw new IllegalArgumentException("Expected 1 tag but got " + tagCount);
-            try (NBTInputStream reader = NbtUtils.createNetworkReader(new ByteBufInputStream(buffer))) {
+            try (NBTInputStream reader = NbtUtils.createNetworkReader(new ByteBufInputStream(buffer), this.encodingSettings.maxItemNBTSize())) {
                 compoundTag = (NbtMap) reader.readTag();
             } catch (IOException e) {
                 throw new IllegalStateException("Unable to load NBT data", e);
             }
         }
 
-        String[] canPlace = new String[VarInts.readInt(buffer)];
-        for (int i = 0; i < canPlace.length; i++) {
-            canPlace[i] = this.readString(buffer);
-        }
+        List<String> canPlace = new ObjectArrayList<>();
+        this.readArray(buffer, canPlace, VarInts::readInt, this::readString);
 
-        String[] canBreak = new String[VarInts.readInt(buffer)];
-        for (int i = 0; i < canBreak.length; i++) {
-            canBreak[i] = this.readString(buffer);
-        }
+        List<String> canBreak = new ObjectArrayList<>();
+        this.readArray(buffer, canBreak, VarInts::readInt, this::readString);
 
 
         return ItemData.builder()
@@ -68,8 +66,8 @@ public class BedrockCodecHelper_v332 extends BedrockCodecHelper_v313 {
                 .damage(damage)
                 .count(count)
                 .tag(compoundTag)
-                .canPlace(canPlace)
-                .canBreak(canBreak)
+                .canPlace(canPlace.toArray(new String[0]))
+                .canBreak(canBreak.toArray(new String[0]))
                 .build();
     }
 
@@ -84,7 +82,7 @@ public class BedrockCodecHelper_v332 extends BedrockCodecHelper_v313 {
             buffer.writeByte(0);
             return;
         }
-        VarInts.writeInt(buffer, definition.getRuntimeId());
+        VarInts.writeInt(buffer, definition.runtimeId());
         // Write damage and count
         int damage = item.getDamage();
         if (damage == -1) damage = Short.MAX_VALUE;

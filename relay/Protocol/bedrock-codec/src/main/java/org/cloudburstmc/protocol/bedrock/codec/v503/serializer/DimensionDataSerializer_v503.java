@@ -5,7 +5,7 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockPacketSerializer;
 import org.cloudburstmc.protocol.bedrock.data.definitions.DimensionDefinition;
 import org.cloudburstmc.protocol.bedrock.packet.DimensionDataPacket;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 public class DimensionDataSerializer_v503 implements BedrockPacketSerializer<DimensionDataPacket> {
 
@@ -20,10 +20,10 @@ public class DimensionDataSerializer_v503 implements BedrockPacketSerializer<Dim
     }
 
     protected void writeDefinition(ByteBuf buffer, BedrockCodecHelper helper, DimensionDefinition definition) {
-        helper.writeString(buffer, definition.getId());
-        VarInts.writeInt(buffer, definition.getMaximumHeight());
-        VarInts.writeInt(buffer, definition.getMinimumHeight());
-        VarInts.writeInt(buffer, definition.getGeneratorType());
+        helper.writeString(buffer, definition.id());
+        VarInts.writeInt(buffer, definition.maximumHeight());
+        VarInts.writeInt(buffer, definition.minimumHeight());
+        VarInts.writeInt(buffer, definition.generatorType());
     }
 
     protected DimensionDefinition readDefinition(ByteBuf buffer, BedrockCodecHelper helper) {

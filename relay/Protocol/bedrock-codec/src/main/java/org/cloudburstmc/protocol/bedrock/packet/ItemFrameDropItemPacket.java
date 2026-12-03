@@ -4,17 +4,21 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.math.vector.Vector3i;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 /**
- * Deprecated since v662
+ * Sent by the client when it removes the displayed item from an item frame.
+ *
+ * @deprecated since v662
  */
-@Deprecated
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
+@Deprecated
 public class ItemFrameDropItemPacket implements BedrockPacket {
-    public Vector3i blockPosition;
+    /**
+     * The block position of the item frame.
+     */
+    private Vector3i blockPosition;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -34,4 +38,3 @@ public class ItemFrameDropItemPacket implements BedrockPacket {
         }
     }
 }
-

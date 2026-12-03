@@ -4,15 +4,26 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.math.vector.Vector3i;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the client when it tries to toggle the state of a slot within a Crafter.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class ToggleCrafterSlotRequestPacket implements BedrockPacket {
-    public Vector3i blockPosition;
-    public byte slot;
-    public boolean disabled;
+    /**
+     * The block position of the Crafter whose slot is being toggled.
+     */
+    private Vector3i blockPosition;
+    /**
+     * The index of the slot that was toggled. This should be a value between 0 and 8.
+     */
+    private byte slot;
+    /**
+     * The new state of the slot. If true, the slot is disabled, if false, the slot is enabled.
+     */
+    private boolean disabled;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -33,4 +44,3 @@ public class ToggleCrafterSlotRequestPacket implements BedrockPacket {
         }
     }
 }
-

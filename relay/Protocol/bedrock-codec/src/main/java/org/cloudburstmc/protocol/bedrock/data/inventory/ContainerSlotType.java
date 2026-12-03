@@ -1,5 +1,10 @@
 package org.cloudburstmc.protocol.bedrock.data.inventory;
 
+import org.cloudburstmc.protocol.bedrock.annotation.NetEaseOnly;
+
+/**
+ * Enumerates container slot type values used in the Bedrock protocol.
+ */
 public enum ContainerSlotType {
     UNKNOWN, // used internally only
 
@@ -72,5 +77,38 @@ public enum ContainerSlotType {
     /**
      * @since v712
      */
-    DYNAMIC_CONTAINER
+    DYNAMIC_CONTAINER,
+    /**
+     * @since v944
+     */
+    RECIPE_FOOD_CONTAINER,
+    /**
+     * @since v944
+     */
+    RECIPE_BLOCKS_CONTAINER,
+    /**
+     * @since v944
+     */
+    RECIPE_FURNACE_ITEMS_CONTAINER,
+    /**
+     * NetEase-only recipe category inserted at protocol id 17.
+     */
+    @NetEaseOnly
+    RECIPE_CUSTOM,
+    /**
+     * @since v2225
+     */
+    RESERVED_CONTAINER_A,
+    /**
+     * @since v2225
+     */
+    RESERVED_CONTAINER_B,
+    /**
+     * @since v2225
+     */
+    RESERVED_CONTAINER_C,
+    /**
+     * @since v2225
+     */
+    RESERVED_CONTAINER_D,
 }

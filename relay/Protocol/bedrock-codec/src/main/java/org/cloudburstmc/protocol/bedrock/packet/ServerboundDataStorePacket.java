@@ -3,20 +3,22 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.common.PacketSignal;
+import org.cloudburstmc.protocol.bedrock.data.datastore.DataStoreUpdate;
 
-import java.util.UUID;
-
+/**
+ * Sent by the client to apply a single update to a server-managed data store.
+ *
+ * @since v898
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class ServerboundDataStorePacket implements BedrockPacket {
 
-    public String dataStoreName;
-    public String property;
-    public String path;
-    public Object data;
-    public int updateCount;
+    /**
+     * The data store update to apply.
+     */
+    private DataStoreUpdate update = new DataStoreUpdate();
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {

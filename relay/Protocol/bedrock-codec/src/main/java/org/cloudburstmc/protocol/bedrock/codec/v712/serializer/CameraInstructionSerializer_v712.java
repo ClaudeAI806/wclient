@@ -8,10 +8,10 @@ import org.cloudburstmc.protocol.bedrock.codec.v618.serializer.CameraInstruction
 import org.cloudburstmc.protocol.bedrock.data.camera.CameraSetInstruction;
 import org.cloudburstmc.protocol.bedrock.data.camera.CameraTargetInstruction;
 import org.cloudburstmc.protocol.bedrock.packet.CameraInstructionPacket;
-import org.cloudburstmc.protocol.common.NamedDefinition;
-import org.cloudburstmc.protocol.common.util.DefinitionUtils;
-import org.cloudburstmc.protocol.common.util.OptionalBoolean;
-import org.cloudburstmc.protocol.common.util.Preconditions;
+import org.cloudburstmc.protocol.bedrock.definition.NamedDefinition;
+import org.cloudburstmc.protocol.bedrock.util.DefinitionUtils;
+import org.cloudburstmc.protocol.bedrock.util.OptionalBoolean;
+import org.cloudburstmc.protocol.bedrock.util.Preconditions;
 
 public class CameraInstructionSerializer_v712 extends CameraInstructionSerializer_618 {
     public static final CameraInstructionSerializer_v712 INSTANCE = new CameraInstructionSerializer_v712();
@@ -41,7 +41,7 @@ public class CameraInstructionSerializer_v712 extends CameraInstructionSerialize
     @Override
     protected void writeSetInstruction(BedrockCodecHelper helper, ByteBuf buf, CameraSetInstruction set) {
         DefinitionUtils.checkDefinition(helper.getCameraPresetDefinitions(), set.getPreset());
-        buf.writeIntLE(set.getPreset().getRuntimeId());
+        buf.writeIntLE(set.getPreset().runtimeId());
 
         helper.writeOptionalNull(buf, set.getEase(), this::writeEase);
         helper.writeOptionalNull(buf, set.getPos(), helper::writeVector3f);
@@ -57,7 +57,7 @@ public class CameraInstructionSerializer_v712 extends CameraInstructionSerialize
     protected CameraSetInstruction readSetInstruction(ByteBuf buf, BedrockCodecHelper helper) {
         int runtimeId = buf.readIntLE();
         NamedDefinition definition = helper.getCameraPresetDefinitions().getDefinition(runtimeId);
-        Preconditions.checkNotNull(definition, "Unknown camera preset " + runtimeId);
+        Preconditions.checkNotNull(definition, "Unknown camera preset %s", runtimeId);
 
         CameraSetInstruction.EaseData ease = helper.readOptional(buf, null, this::readEase);
         Vector3f pos = helper.readOptional(buf, null, helper::readVector3f);

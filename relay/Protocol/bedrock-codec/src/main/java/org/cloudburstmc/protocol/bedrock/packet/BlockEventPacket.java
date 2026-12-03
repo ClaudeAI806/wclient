@@ -4,7 +4,6 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.math.vector.Vector3i;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 /**
  * Used to trigger Note blocks, Chests and End Gateways
@@ -12,59 +11,58 @@ import org.cloudburstmc.protocol.common.PacketSignal;
  * <h2>Examples</h2>
  *
  * <h3>Note Block</h3>
+ *
  * <blockquote>
- *     eventType: (Instrument)
- *     <ul>
- *         <li>0 (Piano)</li>
- *         <li>1 (Base Drum)</li>
- *         <li>2 (Sticks)</li>
- *         <li>3 (Drum)</li>
- *         <li>4 (Bass)</li>
- *     </ul>
- *     data: 0-15
+ * <p>
+ * eventType: (Instrument)
+ *
+ * <ul>
+ *   <li>0 (Piano)
+ *   <li>1 (Base Drum)
+ *   <li>2 (Sticks)
+ *   <li>3 (Drum)
+ *   <li>4 (Bass)
+ * </ul>
+ * <p>
+ * data: 0-15
+ *
  * </blockquote>
  *
  * <h3>Chest Block</h3>
+ *
  * <blockquote>
- *     eventType: 1 (Chest open/closed)<br>
- *     data: 0 or 1
+ * <p>
+ * eventType: 1 (Chest open/closed)<br>
+ * data: 0 or 1
+ *
  * </blockquote>
  *
  * <h3>End Gateway</h3>
- * <blockquote>
- *     eventType: 1 (Cool down)<br>
- *     data: n/a
- * </blockquote>
  *
- **/
+ * <blockquote>
+ * <p>
+ * eventType: 1 (Cool down)<br>
+ * data: n/a
+ *
+ * </blockquote>
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class BlockEventPacket implements BedrockPacket {
-
     /**
-     * Position to execute block event.
-     *
-     * @param blockPosition block event position
-     * @return block event position
+     * The position of the block that the event applies to.
      */
-    public Vector3i blockPosition;
-
+    private Vector3i blockPosition;
     /**
-     * Block event type to execute
-     *
-     * @param eventType block event type
-     * @return block event type
+     * The type of block event to trigger. The meaning of {@link #eventData} depends on this value.
      */
-    public int eventType;
-
+    private int eventType;
     /**
-     * Data used by event (if applicable)
-     *
-     * @param eventData data for event
-     * @return data for event
+     * Event-specific data. For example, chests use {@code 1} when opening and {@code 0} when
+     * closing.
      */
-    public int eventData;
+    private int eventData;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -84,4 +82,3 @@ public class BlockEventPacket implements BedrockPacket {
         }
     }
 }
-

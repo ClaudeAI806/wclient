@@ -1,15 +1,28 @@
 package org.cloudburstmc.protocol.bedrock.packet;
 
-import org.cloudburstmc.protocol.common.PacketHandler;
-import org.cloudburstmc.protocol.common.PacketSignal;
+/**
+ * Visitor-style handler for {@link BedrockPacket} instances.
+ * Each overload returns {@link PacketSignal#UNHANDLED} by default so implementations only need to
+ * override the packet types they care about.
+ */
+public interface BedrockPacketHandler {
 
-public interface BedrockPacketHandler extends PacketHandler {
-
+    /**
+     * Dispatches the supplied packet back to its typed {@code handle(...)} overload.
+     *
+     * @param packet the packet to handle
+     * @return the signal returned by the typed handler method
+     */
     default PacketSignal handlePacket(BedrockPacket packet) {
         return packet.handle(this);
     }
 
-    default void onDisconnect(CharSequence reason) {
+    /**
+     * Hook invoked when the connection disconnects.
+     *
+     * @param reason disconnect reason provided by the transport
+     */
+    default void onDisconnect(String reason) {
     }
 
     default PacketSignal handle(AdventureSettingsPacket packet) {
@@ -652,7 +665,7 @@ public interface BedrockPacketHandler extends PacketHandler {
         return PacketSignal.UNHANDLED;
     }
 
-    default PacketSignal handle(ItemComponentPacket packet) {
+    default PacketSignal handle(ItemRegistryPacket packet) {
         return PacketSignal.UNHANDLED;
     }
 
@@ -868,6 +881,10 @@ public interface BedrockPacketHandler extends PacketHandler {
         return PacketSignal.UNHANDLED;
     }
 
+    default PacketSignal handle(ConfirmSkinPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
     default PacketSignal handle(MovementEffectPacket packet) {
         return PacketSignal.UNHANDLED;
     }
@@ -908,7 +925,7 @@ public interface BedrockPacketHandler extends PacketHandler {
         return PacketSignal.UNHANDLED;
     }
 
-    default PacketSignal handle(DebugDrawerPacket packet) {
+    default PacketSignal handle(PrimitiveShapesPacket packet) {
         return PacketSignal.UNHANDLED;
     }
 
@@ -925,6 +942,134 @@ public interface BedrockPacketHandler extends PacketHandler {
     }
 
     default PacketSignal handle(ServerboundDataStorePacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ClientboundDataStorePacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(CameraAimAssistActorPriorityPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(CameraSplinePacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ClientboundDataDrivenUICloseScreenPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ClientboundDataDrivenUIReloadPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ClientboundDataDrivenUIShowScreenPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ClientboundTextureShiftPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(VoxelShapesPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ResourcePacksReadyForValidationPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(LocatorBarPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(NetEaseJsonPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(PartyChangedPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(PyRpcPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ServerboundDataDrivenScreenClosedPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(StoreBuySuccessPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(SyncWorldClocksPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ClientboundAttributeLayerSyncPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ServerStoreInfoPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ServerPresenceInfoPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ClientboundUpdateSoundDataPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(SendPartyDestinationCookiePacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(PartyDestinationCookieResponsePacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(RecordStartedPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(SetPlayerFurnaceOptionsPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ClientboundMatchmakingStatePacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ClientboundPlayAudioContentPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ClientboundStonecutterSetRecipePacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ServerboundCursorItemDragPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ServerboundMatchmakingCancelPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ServerboundRegisterAudioContentPacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(ServerboundStonecutterSetRecipePacket packet) {
+        return PacketSignal.UNHANDLED;
+    }
+
+    default PacketSignal handle(SetPassengerOfBlockPacket packet) {
         return PacketSignal.UNHANDLED;
     }
 }

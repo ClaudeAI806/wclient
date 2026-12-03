@@ -9,24 +9,25 @@ import org.cloudburstmc.protocol.bedrock.codec.v827.Bedrock_v827;
 import org.cloudburstmc.protocol.bedrock.codec.v844.serializer.BiomeDefinitionListSerializer_v844;
 import org.cloudburstmc.protocol.bedrock.codec.v844.serializer.PlayerArmorDamageSerializer_v844;
 import org.cloudburstmc.protocol.bedrock.codec.v844.serializer.ServerboundPackSettingChangeSerializer_v844;
-import org.cloudburstmc.protocol.bedrock.data.*;
+import org.cloudburstmc.protocol.bedrock.data.LevelEventType;
+import org.cloudburstmc.protocol.bedrock.data.PacketRecipient;
+import org.cloudburstmc.protocol.bedrock.data.ParticleType;
+import org.cloudburstmc.protocol.bedrock.data.SoundEvent;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataFormat;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataTypes;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.packet.*;
+import org.cloudburstmc.protocol.bedrock.transformer.Byte2IntTransformer;
 import org.cloudburstmc.protocol.bedrock.transformer.FlagTransformer;
-import org.cloudburstmc.protocol.common.util.TypeMap;
+import org.cloudburstmc.protocol.bedrock.transformer.Short2BooleanTransformer;
+import org.cloudburstmc.protocol.bedrock.transformer.TypeMapTransformer;
+import org.cloudburstmc.protocol.bedrock.util.TypeMap;
 
 public class Bedrock_v844 extends Bedrock_v827 {
 
     protected static final TypeMap<EntityFlag> ENTITY_FLAGS = Bedrock_v827.ENTITY_FLAGS
             .toBuilder()
             .insert(125, EntityFlag.CAN_USE_VERTICAL_MOVEMENT_ACTION)
-            .build();
-
-    protected static final EntityDataTypeMap ENTITY_DATA = Bedrock_v827.ENTITY_DATA
-            .toBuilder()
-            .update(EntityDataTypes.FLAGS, new FlagTransformer(ENTITY_FLAGS, 0))
-            .update(EntityDataTypes.FLAGS_2, new FlagTransformer(ENTITY_FLAGS, 1))
             .build();
 
     protected static final TypeMap<SoundEvent> SOUND_EVENTS = Bedrock_v827.SOUND_EVENTS
@@ -39,6 +40,16 @@ public class Bedrock_v844 extends Bedrock_v827 {
 
     protected static final TypeMap<ParticleType> PARTICLE_TYPES = Bedrock_v827.PARTICLE_TYPES.toBuilder()
             .insert(98, ParticleType.GREEN_FLAME)
+            .build();
+
+    protected static final EntityDataTypeMap ENTITY_DATA = Bedrock_v827.ENTITY_DATA
+            .toBuilder()
+            .update(EntityDataTypes.FLAGS, new FlagTransformer(ENTITY_FLAGS, 0))
+            .update(EntityDataTypes.FLAGS_2, new FlagTransformer(ENTITY_FLAGS, 1))
+            .update(EntityDataTypes.AREA_EFFECT_CLOUD_PARTICLE, new TypeMapTransformer<>(PARTICLE_TYPES))
+            .update(EntityDataTypes.HEARTBEAT_SOUND_EVENT, new TypeMapTransformer<>(SOUND_EVENTS))
+            .replace(EntityDataTypes.SHULKER_ATTACH_FACE, 65, EntityDataFormat.BYTE, Byte2IntTransformer.INSTANCE)
+            .replace(EntityDataTypes.SHULKER_ATTACHED, 66, EntityDataFormat.SHORT, Short2BooleanTransformer.INSTANCE)
             .build();
 
     protected static final TypeMap<LevelEventType> LEVEL_EVENTS = Bedrock_v827.LEVEL_EVENTS.toBuilder()

@@ -8,7 +8,7 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockPacketSerializer;
 import org.cloudburstmc.protocol.bedrock.data.inventory.CreativeItemData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 import org.cloudburstmc.protocol.bedrock.packet.CreativeContentPacket;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class CreativeContentSerializer_v407 implements BedrockPacketSerializer<CreativeContentPacket> {
@@ -32,7 +32,7 @@ public class CreativeContentSerializer_v407 implements BedrockPacketSerializer<C
     }
 
     protected void writeCreativeItem(ByteBuf buffer, BedrockCodecHelper helper, CreativeItemData item) {
-        VarInts.writeUnsignedInt(buffer, item.getNetId());
-        helper.writeItemInstance(buffer, item.getItem());
+        VarInts.writeUnsignedInt(buffer, item.netId());
+        helper.writeItemInstance(buffer, item.item());
     }
 }

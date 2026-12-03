@@ -4,13 +4,20 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.nbt.NbtMap;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server at the start of the game to let the client know all entities that are
+ * available on the server.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class AvailableEntityIdentifiersPacket implements BedrockPacket {
-    public NbtMap identifiers;
+    /**
+     * The NBT payload describing every entity identifier that the client may encounter in this
+     * session.
+     */
+    private NbtMap identifiers;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -30,4 +37,3 @@ public class AvailableEntityIdentifiersPacket implements BedrockPacket {
         }
     }
 }
-

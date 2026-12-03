@@ -1,5 +1,8 @@
 package org.cloudburstmc.protocol.bedrock.data.command;
 
+/**
+ * Enumerates command param type values used in the Bedrock protocol.
+ */
 public enum CommandParamType {
     UNKNOWN,
     INT,
@@ -94,4 +97,5 @@ public enum CommandParamType {
     CODE_BUILDER_ARGS,
     CODE_BUILDER_SELECT_PARAM,
     CODE_BUILDER_SELECTOR,
+    CLOCK_TIME_MARKER_NAME,
 }

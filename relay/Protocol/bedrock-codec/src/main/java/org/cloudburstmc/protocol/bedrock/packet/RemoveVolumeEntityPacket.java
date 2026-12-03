@@ -2,16 +2,23 @@ package org.cloudburstmc.protocol.bedrock.packet;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to remove a previously spawned volume entity from the client.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true, callSuper = false)
 public class RemoveVolumeEntityPacket implements BedrockPacket {
-    public int id;
     /**
+     * The runtime ID of the volume entity to remove.
+     */
+    private int id;
+    /**
+     * The dimension that currently contains the volume entity.
+     *
      * @since v503
      */
-    public int dimension;
+    private int dimension;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -32,4 +39,3 @@ public class RemoveVolumeEntityPacket implements BedrockPacket {
         }
     }
 }
-

@@ -4,13 +4,18 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.nbt.NbtMap;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to let the client know all the rules for jigsaw structures.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class JigsawStructureDataPacket implements BedrockPacket {
-    public NbtMap jigsawStructureDataTag;
+    /**
+     * A network-NBT compound containing all jigsaw structure rules defined by the server.
+     */
+    private NbtMap jigsawStructureDataTag;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {

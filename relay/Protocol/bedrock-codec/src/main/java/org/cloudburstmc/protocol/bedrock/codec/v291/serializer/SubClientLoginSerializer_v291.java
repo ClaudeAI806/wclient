@@ -2,22 +2,17 @@ package org.cloudburstmc.protocol.bedrock.codec.v291.serializer;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
-import io.netty.util.AsciiString;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockPacketSerializer;
+import org.cloudburstmc.protocol.bedrock.codec.LoginLimits;
 import org.cloudburstmc.protocol.bedrock.data.auth.AuthPayload;
 import org.cloudburstmc.protocol.bedrock.data.auth.CertificateChainPayload;
-import org.cloudburstmc.protocol.bedrock.packet.LoginPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SubClientLoginPacket;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 import org.jose4j.json.JsonUtil;
-import org.jose4j.json.internal.json_simple.JSONArray;
-import org.jose4j.json.internal.json_simple.JSONObject;
-import org.jose4j.json.internal.json_simple.JSONValue;
-import org.jose4j.json.internal.json_simple.parser.ParseException;
 import org.jose4j.lang.JoseException;
 
 import java.nio.charset.StandardCharsets;
@@ -25,7 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.cloudburstmc.protocol.common.util.Preconditions.checkArgument;
+import static org.cloudburstmc.protocol.bedrock.util.Preconditions.checkArgument;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SubClientLoginSerializer_v291 implements BedrockPacketSerializer<SubClientLoginPacket> {
@@ -41,11 +36,10 @@ public class SubClientLoginSerializer_v291 implements BedrockPacketSerializer<Su
     public void deserialize(ByteBuf buffer, BedrockCodecHelper helper, SubClientLoginPacket packet) {
         ByteBuf jwt = buffer.readSlice(VarInts.readUnsignedInt(buffer)); // Get the JWT.
 
-        String authJwt = readString(jwt);
+        String authJwt = LoginLimits.readAuthPayload(jwt, StandardCharsets.UTF_8);
         packet.setAuthPayload(readAuthJwt(authJwt));
 
-        String value = (String) jwt.readCharSequence(jwt.readIntLE(), StandardCharsets.UTF_8);
-        packet.setClientJwt(value);
+        packet.setClientJwt(LoginLimits.readClientJwt(jwt));
     }
 
     protected String writeAuthJwt(AuthPayload payload) {
@@ -59,7 +53,7 @@ public class SubClientLoginSerializer_v291 implements BedrockPacketSerializer<Su
 
     protected AuthPayload readAuthJwt(String authJwt) {
         try {
-            Map<String, Object> json = JsonUtil.parseJson(authJwt);
+            Map<String, Object> json = LoginLimits.parseJson(authJwt);
             checkArgument(json != null && json.containsKey("chain") && json.get("chain") instanceof List,
                     "Invalid login chain");
             //noinspection unchecked

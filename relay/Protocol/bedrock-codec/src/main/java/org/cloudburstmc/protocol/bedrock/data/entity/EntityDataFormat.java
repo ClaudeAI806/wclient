@@ -2,6 +2,9 @@ package org.cloudburstmc.protocol.bedrock.data.entity;
 
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Enumerates entity data format values used in the Bedrock protocol.
+ */
 @RequiredArgsConstructor
 public enum EntityDataFormat {
     BYTE,
@@ -12,5 +15,5 @@ public enum EntityDataFormat {
     NBT,
     VECTOR3I,
     LONG,
-    VECTOR3F;
+    VECTOR3F
 }

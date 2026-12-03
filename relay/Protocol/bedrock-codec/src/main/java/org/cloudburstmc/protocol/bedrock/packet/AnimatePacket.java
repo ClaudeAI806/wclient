@@ -4,28 +4,56 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
-import org.cloudburstmc.protocol.common.PacketSignal;
+import org.cloudburstmc.protocol.bedrock.data.inventory.HandSlot;
 
 import java.util.HashMap;
 
+/**
+ * Sent by the server to send a player animation from one player to all viewers of that player. It
+ * is used for a couple of actions, such as arm swimming and critical hits.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class AnimatePacket implements BedrockPacket {
     /**
-     * @deprecated since v898
+     * The rowing time.
+     *
+     * @deprecated since v897
      */
-    public float rowingTime;
-    public Action action;
-    public long runtimeEntityId;
+    @Deprecated
+    private float rowingTime;
+
     /**
+     * The ID of the animation action to execute. It is one of the action type constants that may be
+     * found above.
+     */
+    private Action action;
+    /**
+     * The runtime ID of the player that the animation should be played upon. The runtime ID is
+     * unique for each world session, and entities are generally identified in packets using this
+     * runtime ID.
+     */
+    private long runtimeEntityId;
+    /**
+     * Extra animation-specific data. For swing actions this usually carries the swing duration or
+     * strength value introduced by newer protocol versions.
+     *
      * @since v859
      */
-    public float data;
+    private float data;
     /**
+     * The source category for swing actions.
+     *
      * @since v898
      */
-    public SwingSource swingSource = SwingSource.NONE;
+    private SwingSource swingSource = SwingSource.NONE;
+    /**
+     * The hand performing the animation.
+     *
+     * @since v2225
+     */
+    private HandSlot hand = HandSlot.MAINHAND;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -45,10 +73,12 @@ public class AnimatePacket implements BedrockPacket {
         /**
          * @deprecated v800 (1.21.80)
          */
+        @Deprecated
         ROW_RIGHT,
         /**
          * @deprecated v800 (1.21.80)
          */
+        @Deprecated
         ROW_LEFT,
     }
 
@@ -62,8 +92,7 @@ public class AnimatePacket implements BedrockPacket {
         THROW_ITEM("throwitem"),
         DROP_ITEM("dropitem"),
         EVENT("event");
-
-        public static final HashMap<String, SwingSource> BY_NAME = new HashMap<>();
+        private static final HashMap<String, SwingSource> BY_NAME = new HashMap<>(values().length, 1);
 
         static {
             for (SwingSource value : values()) {
@@ -71,8 +100,13 @@ public class AnimatePacket implements BedrockPacket {
             }
         }
 
+        /**
+         * The protocol string name written for this swing source.
+         *
+         * @since v898
+         */
         @Getter
-        public final String name;
+        private final String name;
 
         SwingSource(String name) {
             this.name = name;
@@ -92,4 +126,3 @@ public class AnimatePacket implements BedrockPacket {
         }
     }
 }
-

@@ -4,18 +4,46 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.math.vector.Vector3f;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to move an entity to an absolute position. It is typically used for movements
+ * where high accuracy isn't needed, such as for long range teleporting.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class MoveEntityAbsolutePacket implements BedrockPacket {
-    public long runtimeEntityId;
-    public Vector3f position;
-    public Vector3f rotation;
-    public boolean onGround;
-    public boolean teleported;
-    public boolean forceMove;
+    /**
+     * The runtime ID of the entity. The runtime ID is unique for each world session, and entities
+     * are generally identified in packets using this runtime ID.
+     */
+    private long runtimeEntityId;
+    /**
+     * The position to spawn the entity on. If the entity is on a distance that the player cannot
+     * see it, the entity will still show up if the player moves closer.
+     */
+    private Vector3f position;
+    /**
+     * A Vec3 holding the X, Y and Z rotation of the entity after the movement. This is a Vec3 for
+     * the reason that projectiles like arrows don't have yaw/pitch, but do have roll.
+     */
+    private Vector3f rotation;
+    /**
+     * Specifies if the entity should be considered on the ground after the move.
+     */
+    private boolean onGround;
+    /**
+     * Specifies if the movement should be treated as a teleport rather than a regular move.
+     */
+    private boolean teleported;
+    /**
+     * Forces the local client entity to accept the move even if local prediction disagrees.
+     */
+    private boolean forceMove;
+    /**
+     * @since v975
+     */
+    private boolean forceCompletion;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -35,4 +63,3 @@ public class MoveEntityAbsolutePacket implements BedrockPacket {
         }
     }
 }
-

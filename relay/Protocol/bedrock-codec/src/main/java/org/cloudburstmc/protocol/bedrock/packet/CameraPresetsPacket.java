@@ -4,17 +4,22 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.protocol.bedrock.data.camera.CameraPreset;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
 import java.util.List;
 
+/**
+ * Sent by the server to register custom camera presets on the client.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class CameraPresetsPacket implements BedrockPacket {
-    public final List<CameraPreset> presets = new ObjectArrayList<>();
+    /**
+     * The presets available for later camera instructions. Order matters because instructions
+     * reference presets by index.
+     */
+    private final List<CameraPreset> presets = new ObjectArrayList<>();
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -35,4 +40,3 @@ public class CameraPresetsPacket implements BedrockPacket {
         }
     }
 }
-

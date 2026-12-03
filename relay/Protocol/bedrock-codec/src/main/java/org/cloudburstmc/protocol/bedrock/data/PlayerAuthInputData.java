@@ -1,11 +1,16 @@
 package org.cloudburstmc.protocol.bedrock.data;
 
+/**
+ * Bit flags carried in {@link org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket#inputData}
+ * to describe the client's movement and interaction state for a tick.
+ */
 public enum PlayerAuthInputData {
     ASCEND,
     DESCEND,
     /**
      * @deprecated since v685
      */
+    @Deprecated
     NORTH_JUMP,
     JUMP_DOWN,
     SPRINT_DOWN,
@@ -111,10 +116,12 @@ public enum PlayerAuthInputData {
     START_USING_ITEM,
     /**
      * @since v748
+     * @deprecated since v2168
      */
     CAMERA_RELATIVE_MOVEMENT_ENABLED,
     /**
      * @since v748
+     * @deprecated since v2168
      */
     ROT_CONTROLLED_BY_MOVE_DIRECTION,
     /**
@@ -153,4 +160,8 @@ public enum PlayerAuthInputData {
      * @since v766
      */
     SNEAK_CURRENT_RAW,
+    /**
+     * @since v2168
+     */
+    INTERNAL_UPDATE,
 }

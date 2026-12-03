@@ -18,9 +18,7 @@ import org.cloudburstmc.nbt.NBTInputStream;
 import org.cloudburstmc.nbt.NBTOutputStream;
 import org.cloudburstmc.nbt.NbtType;
 import org.cloudburstmc.nbt.NbtUtils;
-import org.cloudburstmc.protocol.bedrock.data.EncodingSettings;
-import org.cloudburstmc.protocol.bedrock.data.ExperimentData;
-import org.cloudburstmc.protocol.bedrock.data.PlayerAbilityHolder;
+import org.cloudburstmc.protocol.bedrock.data.*;
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityProperties;
@@ -37,29 +35,23 @@ import org.cloudburstmc.protocol.bedrock.data.skin.ImageData;
 import org.cloudburstmc.protocol.bedrock.data.skin.SerializedSkin;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureSettings;
 import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
-import org.cloudburstmc.protocol.common.util.TextConverter;
-import org.cloudburstmc.protocol.common.DefinitionRegistry;
-import org.cloudburstmc.protocol.common.NamedDefinition;
-import org.cloudburstmc.protocol.common.util.TriConsumer;
-import org.cloudburstmc.protocol.common.util.TypeMap;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.definition.DefinitionRegistry;
+import org.cloudburstmc.protocol.bedrock.definition.NamedDefinition;
+import org.cloudburstmc.protocol.bedrock.util.TriConsumer;
+import org.cloudburstmc.protocol.bedrock.util.TypeMap;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.BiConsumer;
-import java.util.function.BiFunction;
-import java.util.function.Function;
-import java.util.function.ObjIntConsumer;
-import java.util.function.ToLongFunction;
+import java.util.function.*;
 
 import static java.util.Objects.requireNonNull;
-import static org.cloudburstmc.protocol.common.util.Preconditions.checkArgument;
-import static org.cloudburstmc.protocol.common.util.Preconditions.checkNotNull;
+import static org.cloudburstmc.protocol.bedrock.util.Preconditions.checkArgument;
+import static org.cloudburstmc.protocol.bedrock.util.Preconditions.checkNotNull;
 
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
 public abstract class BaseBedrockCodecHelper implements BedrockCodecHelper {
@@ -79,12 +71,8 @@ public abstract class BaseBedrockCodecHelper implements BedrockCodecHelper {
     @Setter
     protected EncodingSettings encodingSettings = EncodingSettings.DEFAULT;
 
-    @Getter
-    @Setter
-    protected TextConverter textConverter = TextConverter.DEFAULT;
-
     protected static boolean isAir(ItemDefinition definition) {
-        return definition == null || "minecraft:air".equals(definition.getIdentifier());
+        return definition == null || "minecraft:air".equals(definition.identifier());
     }
 
     @Override
@@ -443,14 +431,15 @@ public abstract class BaseBedrockCodecHelper implements BedrockCodecHelper {
     @Override
     public void writeInventoryActions(ByteBuf buffer, List<InventoryActionData> actions, boolean hasNetworkIds) {
         this.writeArray(buffer, actions, (buf, helper, action) -> {
-            this.writeSource(buf, action.getSource());
-            VarInts.writeUnsignedInt(buf, action.getSlot());
-            helper.writeItem(buf, action.getFromItem());
-            helper.writeItem(buf, action.getToItem());
+            this.writeSource(buf, action.source());
+            VarInts.writeUnsignedInt(buf, action.slot());
+            helper.writeItem(buf, action.fromItem());
+            helper.writeItem(buf, action.toItem());
         });
     }
 
-    protected InventorySource readSource(ByteBuf buffer) {
+    @Override
+    public InventorySource readSource(ByteBuf buffer) {
         InventorySource.Type type = InventorySource.Type.byId(VarInts.readUnsignedInt(buffer));
 
         switch (type) {
@@ -472,19 +461,20 @@ public abstract class BaseBedrockCodecHelper implements BedrockCodecHelper {
         }
     }
 
-    protected void writeSource(ByteBuf buffer, InventorySource inventorySource) {
+    @Override
+    public void writeSource(ByteBuf buffer, InventorySource inventorySource) {
         requireNonNull(inventorySource, "InventorySource was null");
 
-        VarInts.writeUnsignedInt(buffer, inventorySource.getType().id());
+        VarInts.writeUnsignedInt(buffer, inventorySource.type().id());
 
-        switch (inventorySource.getType()) {
+        switch (inventorySource.type()) {
             case CONTAINER:
             case UNTRACKED_INTERACTION_UI:
             case NON_IMPLEMENTED_TODO:
-                VarInts.writeInt(buffer, inventorySource.getContainerId());
+                VarInts.writeInt(buffer, inventorySource.containerId());
                 break;
             case WORLD_INTERACTION:
-                VarInts.writeUnsignedInt(buffer, inventorySource.getFlag().ordinal());
+                VarInts.writeUnsignedInt(buffer, inventorySource.flag().ordinal());
                 break;
         }
     }
@@ -624,6 +614,46 @@ public abstract class BaseBedrockCodecHelper implements BedrockCodecHelper {
 
     @Override
     public <T extends Enum<?>> void writeLargeVarIntFlags(ByteBuf buffer, Set<T> flags, Class<T> clazz) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void writeNetItemDescriptor(ByteBuf buffer, ItemData item) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public ItemData readNetItemDescriptor(ByteBuf buffer) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void writePresenceConfiguration(ByteBuf buffer, PresenceConfiguration configuration) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public PresenceConfiguration readPresenceConfiguration(ByteBuf buffer) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void writeGatheringsConfiguration(ByteBuf byteBuf, BedrockCodecHelper bedrockCodecHelper, GatheringsConfigurationJoinInfo gatheringsConfigurationJoinInfo) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public GatheringsConfigurationJoinInfo readGatheringsConfiguration(ByteBuf byteBuf, BedrockCodecHelper bedrockCodecHelper) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void writePassengerOfBlockArguments(ByteBuf buf, PassengerOfBlockArguments passengerOfBlockArguments) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public PassengerOfBlockArguments readPassengerOfBlockArguments(ByteBuf buf) {
         throw new UnsupportedOperationException();
     }
 }

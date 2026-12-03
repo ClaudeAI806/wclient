@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.bedrock.codec.v844.serializer.BiomeDefinitionListSerializer_v844;
 import org.cloudburstmc.protocol.bedrock.data.biome.*;
-import org.cloudburstmc.protocol.common.util.SequencedHashSet;
+import org.cloudburstmc.protocol.bedrock.util.SequencedHashSet;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +17,7 @@ public class BiomeDefinitionListSerializer_v859 extends BiomeDefinitionListSeria
     protected void writeDefinitionChunkGen(ByteBuf buffer, BedrockCodecHelper helper, BiomeDefinitionChunkGenData definitionChunkGen,
                                            SequencedHashSet<String> strings) {
         super.writeDefinitionChunkGen(buffer, helper, definitionChunkGen, strings);
-        helper.writeOptionalNull(buffer, definitionChunkGen.getBiomeReplacementData(), this::writeBiomeReplacementData);
+        helper.writeOptionalNull(buffer, definitionChunkGen.biomeReplacementData(), this::writeBiomeReplacementData);
     }
 
     @Override
@@ -48,16 +48,16 @@ public class BiomeDefinitionListSerializer_v859 extends BiomeDefinitionListSeria
                 hasFrozenOceanSurface, hasTheEndSurface,
                 mesaSurface, cappedSurface,
                 overworldGenRules, multinoiseGenRules,
-                legacyWorldGenRules, replacementData);
+                legacyWorldGenRules, replacementData, null);
     }
 
     protected void writeBiomeReplacementData(ByteBuf buffer, BedrockCodecHelper helper, BiomeReplacementData replacementData) {
-        buffer.writeShortLE(replacementData.getBiome());
-        buffer.writeShortLE(replacementData.getDimension());
-        helper.writeArray(buffer, replacementData.getTargetBiomes(), (buf, value) -> buf.writeShortLE(value));
-        buffer.writeFloatLE(replacementData.getAmount());
-        buffer.writeFloatLE(replacementData.getNoiseFrequencyScale());
-        buffer.writeIntLE(replacementData.getReplacementIndex());
+        buffer.writeShortLE(replacementData.biome());
+        buffer.writeShortLE(replacementData.dimension());
+        helper.writeArray(buffer, replacementData.targetBiomes(), (buf, value) -> buf.writeShortLE(value));
+        buffer.writeFloatLE(replacementData.amount());
+        buffer.writeFloatLE(replacementData.noiseFrequencyScale());
+        buffer.writeIntLE(replacementData.replacementIndex());
     }
 
     protected BiomeReplacementData readBiomeReplacementData(ByteBuf buffer, BedrockCodecHelper helper) {

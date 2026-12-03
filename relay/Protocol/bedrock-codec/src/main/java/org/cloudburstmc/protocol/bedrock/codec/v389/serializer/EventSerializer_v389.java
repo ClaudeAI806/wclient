@@ -7,7 +7,7 @@ import org.cloudburstmc.protocol.bedrock.data.event.EventData;
 import org.cloudburstmc.protocol.bedrock.data.event.EventDataType;
 import org.cloudburstmc.protocol.bedrock.data.event.ExtractHoneyEventData;
 import org.cloudburstmc.protocol.bedrock.data.event.PlayerDiedEventData;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 public class EventSerializer_v389 extends EventSerializer_v388 {
     public static final EventSerializer_v389 INSTANCE = new EventSerializer_v389();
@@ -26,15 +26,15 @@ public class EventSerializer_v389 extends EventSerializer_v388 {
         int attackerVariant = VarInts.readInt(buffer);
         int entityDamageCause = VarInts.readInt(buffer);
         boolean inRaid = buffer.readBoolean();
-        return new PlayerDiedEventData(attackerEntityId, attackerVariant, entityDamageCause, inRaid);
+        return new PlayerDiedEventData(attackerEntityId, entityDamageCause, attackerVariant, inRaid);
     }
 
     @Override
     protected void writePlayerDied(ByteBuf buffer, BedrockCodecHelper helper, EventData eventData) {
         PlayerDiedEventData event = (PlayerDiedEventData) eventData;
-        VarInts.writeInt(buffer, event.getAttackerEntityId());
-        VarInts.writeInt(buffer, event.getAttackerVariant());
-        VarInts.writeInt(buffer, event.getEntityDamageCause());
-        buffer.writeBoolean(event.isInRaid());
+        VarInts.writeInt(buffer, event.attackerEntityId());
+        VarInts.writeInt(buffer, event.attackerVariant());
+        VarInts.writeInt(buffer, event.entityDamageCause());
+        buffer.writeBoolean(event.inRaid());
     }
 }

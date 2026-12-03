@@ -7,7 +7,7 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.bedrock.codec.v332.serializer.EventSerializer_v332;
 import org.cloudburstmc.protocol.bedrock.data.event.EventData;
 import org.cloudburstmc.protocol.bedrock.data.event.PetDiedEventData;
-import org.cloudburstmc.protocol.common.util.VarInts;
+import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class EventSerializer_v340 extends EventSerializer_v332 {
@@ -28,6 +28,6 @@ public class EventSerializer_v340 extends EventSerializer_v332 {
     protected void writePetDied(ByteBuf buffer, BedrockCodecHelper helper, EventData eventData) {
         super.writePetDied(buffer, helper, eventData);
 
-        VarInts.writeInt(buffer, ((PetDiedEventData) eventData).getPetEntityType());
+        VarInts.writeInt(buffer, ((PetDiedEventData) eventData).petEntityType());
     }
 }

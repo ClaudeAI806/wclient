@@ -3,13 +3,19 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the client once the local player has fully spawned and the client is ready to process the
+ * rest of the gameplay stream without discarding packets.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class SetLocalPlayerAsInitializedPacket implements BedrockPacket {
-    public long runtimeEntityId;
+    /**
+     * The runtime entity ID assigned to the local player earlier in {@link StartGamePacket}.
+     */
+    private long runtimeEntityId;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -29,4 +35,3 @@ public class SetLocalPlayerAsInitializedPacket implements BedrockPacket {
         }
     }
 }
-

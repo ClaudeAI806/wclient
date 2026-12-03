@@ -3,17 +3,39 @@ package org.cloudburstmc.protocol.bedrock.packet;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the server to make the client start video streaming. The client starts sending
+ * screenshots at the configured rate to the websocket server supplied in this packet.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class VideoStreamConnectPacket implements BedrockPacket {
-    public String address;
-    public float screenshotFrequency;
-    public Action action;
-    public int width;
-    public int height;
+    /**
+     * The websocket server address that should receive the streamed screenshots.
+     */
+    private String address;
+    /**
+     * The rate at which the client should capture and send screenshots.
+     */
+    private float screenshotFrequency;
+    /**
+     * The streaming action to perform.
+     */
+    private Action action;
+    /**
+     * The width of the captured frames.
+     *
+     * @since v361
+     */
+    private int width;
+    /**
+     * The height of the captured frames.
+     *
+     * @since v361
+     */
+    private int height;
 
     @Override
     public PacketSignal handle(BedrockPacketHandler handler) {
@@ -38,4 +60,3 @@ public class VideoStreamConnectPacket implements BedrockPacket {
         }
     }
 }
-

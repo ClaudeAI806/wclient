@@ -5,19 +5,32 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.structure.StructureEditorData;
-import org.cloudburstmc.protocol.common.PacketSignal;
 
+/**
+ * Sent by the client when it updates a structure block through the in-game UI.
+ */
 @Data
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
 public class StructureBlockUpdatePacket implements BedrockPacket {
-    public Vector3i blockPosition;
-    public StructureEditorData editorData;
-    public boolean powered;
     /**
-     * @since v553
+     * The position of the structure block being updated.
      */
-    public boolean waterlogged;
+    private Vector3i blockPosition;
+    /**
+     * The structure block editor settings supplied by the client.
+     */
+    private StructureEditorData editorData;
+    /**
+     * Whether the block is currently powered by redstone.
+     */
+    private boolean powered;
+    /**
+     * Specifies if non-air blocks replace water or combine with water.
+     *
+     * @since v554
+     */
+    private boolean waterlogged;
 
     @Override
     public final PacketSignal handle(BedrockPacketHandler handler) {
@@ -43,4 +56,3 @@ public class StructureBlockUpdatePacket implements BedrockPacket {
         }
     }
 }
-
