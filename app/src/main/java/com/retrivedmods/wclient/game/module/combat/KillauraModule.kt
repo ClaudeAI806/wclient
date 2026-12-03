@@ -7,102 +7,138 @@ import com.retrivedmods.wclient.game.entity.*
 import com.retrivedmods.wclient.game.friend.FriendManager
 import org.cloudburstmc.math.vector.Vector3f
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityEventType
+import org.cloudburstmc.protocol.bedrock.packet.EntityEventPacket
 import org.cloudburstmc.protocol.bedrock.packet.MovePlayerPacket
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.random.Random
 
+/**
+ * KillAura v2.
+ *
+ * Targets      : Players / Mobs / Other (each can be switched on separately).
+ * Aura Type    : NEAREST (closest only), SWITCH (rotates through targets), MULTI (all in range).
+ * Swing        : play the swing animation / sound.
+ * Hurt Check   : skip entities that are still inside their post-hit invulnerability window.
+ * Simulate Native Attack : vanilla-like packet pattern (swing first, hit offset inside the hitbox).
+ * Rotations    : the outgoing input packet looks at the target on attack ticks.
+ * Target Lock  : keep hitting the same target until it leaves range.
+ * Raycast      : only attack what the (aim) ray actually hits.
+ * Auto Critical: fake a falling state on the attack tick.
+ */
 class KillauraModule : Module("killaura", ModuleCategory.Combat) {
 
-    private var rangeValue by floatValue("range", 7f, 2f..10f)
-    private var cpsValue by intValue("cps", 20, 5..30)
-    private var packets by intValue("packets", 1, 1..10)
-    private var playersOnly by boolValue("players_only", true)
-    private var mobsOnly by boolValue("mobs_only", false)
-    private var antiBot by boolValue("anti_bot", true)
+    enum class AuraType { NEAREST, SWITCH, MULTI }
+
+    // ---- targets -------------------------------------------------------------------------
+    private val targetPlayers by boolValue("target_players", true)
+    private val targetMobs by boolValue("target_mobs", false)
+    private val targetOther by boolValue("target_other", false)
+    private val antiBot by boolValue("anti_bot", true)
+
+    // ---- aura ----------------------------------------------------------------------------
+    private val auraType by enumValue("aura_type", AuraType.NEAREST, AuraType::class.java)
+    private val rangeValue by floatValue("range", 7f, 2f..10f)
+    private val cpsValue by intValue("cps", 20, 1..30)
+    private val packets by intValue("packets", 1, 1..10)
+    private val maxTargets by intValue("max_targets", 5, 1..10)
+
+    private val swing by boolValue("swing", true)
+    private val hurtCheck by boolValue("hurt_check", false)
+    private val hurtWindowMs by intValue("hurt_window_ms", 450, 100..1000)
+    private val simulateNative by boolValue("simulate_native_attack", false)
+    private val rotations by boolValue("rotations", true)
+    private val targetLock by boolValue("target_lock", false)
 
     // Only attack the entity that is under the crosshair (ray vs. hitbox)
-    private var raycast by boolValue("raycast", true)
-    private var raycastExpand by floatValue("raycast_expand", 0.15f, 0f..0.6f)
+    private val raycast by boolValue("raycast", true)
+    private val raycastExpand by floatValue("raycast_expand", 0.15f, 0f..0.6f)
 
     // Fake a falling state on the attack tick so the hit counts as a critical
-    private var autoCritical by boolValue("auto_critical", true)
+    private val autoCritical by boolValue("auto_critical", true)
 
+    // ---- extras (kept from the old version) ------------------------------------------------
+    private val tpAuraEnabled by boolValue("tp_aura", false)
+    private val teleportBehind by boolValue("tp_behind", false)
+    private val tpSpeed by intValue("tp_speed", 100, 10..500)
+    private val tpYOffset by intValue("tp_y_offset", 1, -10..10)
+    private val keepDistance by floatValue("keep_distance", 1.2f, 0.5f..10f)
 
-    private var tpAuraEnabled by boolValue("tp_aura", false)
-    private var teleportBehind by boolValue("tp_behind", false)
-    private var tpSpeed by intValue("tp_speed", 100, 10..500)
-    private var tpYOffset by intValue("tp_y_offset", 1, -10..10)
-    private var keepDistance by floatValue("keep_distance", 1.2f, 0.5f..10f)
-
-
-    private var strafe by boolValue("strafe", false)
+    private val strafe by boolValue("strafe", false)
     private val strafeSpeed by floatValue("strafe_speed", 2.5f, 1f..4f)
     private val strafeRadius by floatValue("strafe_radius", 2.5f, 1f..6f)
 
-
-
-
-
+    // ---- state ---------------------------------------------------------------------------
     private var lastAttackTime = 0L
     private var tpCooldown = 0L
     private var strafeAngle = 0f
+    private var lockedTargetId = -1L
+    private var switchIndex = 0
+    private val hurtTimes = HashMap<Long, Long>()
 
+    override val suffix: String?
+        get() = auraType.name.lowercase().replaceFirstChar { it.uppercase() }
 
-
-    private fun Player.isBot(): Boolean {
-
-        if (this is LocalPlayer) return false
-
-
-        val playerListEntry = session.level.playerMap[this.uuid] ?: return true
-
-
-        val name = playerListEntry.name?.toString() ?: ""
-        if (name.isBlank()) return true
-
-
-        val xuid = playerListEntry.xuid ?: ""
-        if (xuid.isEmpty() || xuid == "0") return true
-
-        if (name.trim().isEmpty()) return true
-
-        return false
+    override fun onDisabled() {
+        super.onDisabled()
+        reset()
     }
 
+    override fun onDisconnect(reason: String) {
+        reset()
+    }
 
+    private fun reset() {
+        lockedTargetId = -1L
+        switchIndex = 0
+        hurtTimes.clear()
+    }
+
+    // ---- packet handling -----------------------------------------------------------------
 
     override fun beforePacketBound(interceptablePacket: InterceptablePacket) {
-        if (!isEnabled) return
-        if (interceptablePacket.packet !is PlayerAuthInputPacket) return
+        if (!isEnabled || !isSessionCreated) return
+
+        val packet = interceptablePacket.packet
+
+        if (packet is EntityEventPacket) {
+            trackHurt(packet)
+            return
+        }
+        if (packet !is PlayerAuthInputPacket) return
 
         val now = System.currentTimeMillis()
-        val delay = 1000L / cpsValue
+        val delay = 1000L / cpsValue.coerceAtLeast(1)
         if (now - lastAttackTime < delay) return
 
-        val auth = interceptablePacket.packet as PlayerAuthInputPacket
-
-        var targets = searchForTargets()
-        if (raycast) targets = targets.filter { rayHits(it) }
+        val targets = pickTargets(now)
         if (targets.isEmpty()) return
 
-        if (autoCritical) applyCritical(auth)
+        // Rotation used both for the ray test and (optionally) written into the packet.
+        val aim = if (rotations) aimAngles(targets.first()) else null
+        if (aim != null) {
+            packet.rotation = Vector3f.from(aim.first, aim.second, aim.second)
+        }
 
-        for (target in targets) {
+        val hits = if (raycast) targets.filter { rayHits(it, aim) } else targets
+        if (hits.isEmpty()) return
 
-            if (target is Player && FriendManager.isFriend(target.uuid)) continue
+        if (autoCritical) applyCritical(packet)
 
+        for (target in hits) {
             if (tpAuraEnabled && now - tpCooldown >= tpSpeed) {
                 teleportTo(target)
                 tpCooldown = now
             }
 
-
-            repeat(packets) {
-                session.localPlayer.attack(target)
-            }
+            repeat(packets) { attackOnce(target) }
 
             if (strafe) strafeAroundTarget(target)
         }
@@ -110,6 +146,36 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
         lastAttackTime = now
     }
 
+    private fun trackHurt(packet: EntityEventPacket) {
+        if (packet.type != EntityEventType.HURT) return
+        val now = System.currentTimeMillis()
+        hurtTimes[packet.runtimeEntityId] = now
+        if (hurtTimes.size > 256) {
+            hurtTimes.entries.removeAll { now - it.value > 5000L }
+        }
+    }
+
+    private fun isHurtRecently(entity: Entity, now: Long): Boolean {
+        val t = hurtTimes[entity.runtimeEntityId] ?: return false
+        return now - t < hurtWindowMs
+    }
+
+    // ---- attacking -----------------------------------------------------------------------
+
+    private fun attackOnce(target: Entity) {
+        val player = session.localPlayer
+        if (simulateNative) {
+            // Vanilla clients hit somewhere inside the hitbox, never exactly (0,0,0).
+            val click = Vector3f.from(
+                Random.nextFloat() * 0.4f - 0.2f,
+                0.3f + Random.nextFloat() * 0.5f,
+                Random.nextFloat() * 0.4f - 0.2f
+            )
+            player.attack(target, swing, click)
+        } else {
+            player.attack(target, swing)
+        }
+    }
 
     /** Marks the outgoing input packet as "in the air, moving down" so the server treats the hit as a crit. */
     private fun applyCritical(packet: PlayerAuthInputPacket) {
@@ -121,13 +187,105 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
         packet.delta?.let { packet.delta = Vector3f.from(it.x, -0.08f, it.z) }
     }
 
+    // ---- targeting -----------------------------------------------------------------------
+
+    private fun pickTargets(now: Long): List<Entity> {
+        val player = session.localPlayer
+        val candidates = session.level.entityMap.values
+            .asSequence()
+            .filter { it.distance(player) <= rangeValue }
+            .filter { it.isTarget() }
+            .filter { !hurtCheck || !isHurtRecently(it, now) }
+            .sortedBy { it.distance(player) }
+            .toList()
+
+        if (candidates.isEmpty()) {
+            lockedTargetId = -1L
+            return emptyList()
+        }
+
+        if (targetLock) {
+            val locked = candidates.firstOrNull { it.runtimeEntityId == lockedTargetId }
+            if (locked != null) return listOf(locked)
+        }
+
+        val chosen: List<Entity> = when (auraType) {
+            AuraType.NEAREST -> listOf(candidates.first())
+            AuraType.SWITCH -> {
+                switchIndex = (switchIndex + 1) % candidates.size
+                listOf(candidates[switchIndex])
+            }
+            AuraType.MULTI -> candidates.take(maxTargets)
+        }
+
+        if (targetLock) lockedTargetId = chosen.first().runtimeEntityId
+        return chosen
+    }
+
+    private fun Entity.isTarget(): Boolean {
+        return when (this) {
+            is LocalPlayer -> false
+            is Player -> {
+                if (!targetPlayers) return false
+                if (FriendManager.isFriend(uuid)) return false
+                if (antiBot && isBot()) return false
+                true
+            }
+            is EntityUnknown -> if (isMob()) targetMobs else targetOther
+            else -> false
+        }
+    }
+
+    private fun Player.isBot(): Boolean {
+        if (this is LocalPlayer) return false
+
+        val playerListEntry = session.level.playerMap[this.uuid] ?: return true
+
+        val name = playerListEntry.name?.toString() ?: ""
+        if (name.isBlank()) return true
+
+        val xuid = playerListEntry.xuid ?: ""
+        if (xuid.isEmpty() || xuid == "0") return true
+
+        return false
+    }
+
+    private fun EntityUnknown.isMob(): Boolean {
+        return this.identifier in MobList.mobTypes
+    }
+
+    // ---- aiming / ray --------------------------------------------------------------------
+
+    /** The point we aim at: chest height. Player positions are eye level, mobs are feet level. */
+    private fun aimPoint(entity: Entity): Vector3f {
+        val y = if (entity is Player) entity.posY - 0.6f else entity.posY + 0.8f
+        return Vector3f.from(entity.posX, y, entity.posZ)
+    }
+
+    /** Returns (pitch, yaw) in degrees looking from our eye position at the target. */
+    private fun aimAngles(entity: Entity): Pair<Float, Float> {
+        val origin = session.localPlayer.vec3Position
+        val point = aimPoint(entity)
+        val dx = point.x - origin.x
+        val dy = point.y - origin.y
+        val dz = point.z - origin.z
+        val horizontal = sqrt(dx * dx + dz * dz)
+
+        val yaw = Math.toDegrees(atan2(-dx.toDouble(), dz.toDouble())).toFloat()
+        val pitch = -Math.toDegrees(atan2(dy.toDouble(), horizontal.toDouble())).toFloat()
+        return pitch to yaw
+    }
+
     /** Ray (eye position + look direction) against the target's AABB (slab method). */
-    private fun rayHits(entity: Entity): Boolean {
+    private fun rayHits(entity: Entity, aim: Pair<Float, Float>?): Boolean {
         val me = session.localPlayer
         val origin = me.vec3Position
         val rot = me.vec3Rotation // x = pitch, y = yaw
-        val yaw = Math.toRadians(rot.y.toDouble())
-        val pitch = Math.toRadians(rot.x.toDouble())
+        val pitchDeg = aim?.first ?: rot.x
+        val yawDeg = aim?.second ?: rot.y
+
+        val yaw = Math.toRadians(yawDeg.toDouble())
+        val pitch = Math.toRadians(pitchDeg.toDouble())
         val dx = (-sin(yaw) * cos(pitch)).toFloat()
         val dy = (-sin(pitch)).toFloat()
         val dz = (cos(yaw) * cos(pitch)).toFloat()
@@ -137,15 +295,18 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
         val height = if (isPlayer) 1.8f else 1.6f
         val baseY = if (isPlayer) entity.posY - 1.62f else entity.posY
 
-        val minX = entity.posX - halfW; val maxX = entity.posX + halfW
-        val minY = baseY - raycastExpand; val maxY = baseY + height + raycastExpand
-        val minZ = entity.posZ - halfW; val maxZ = entity.posZ + halfW
+        val minX = entity.posX - halfW
+        val maxX = entity.posX + halfW
+        val minY = baseY - raycastExpand
+        val maxY = baseY + height + raycastExpand
+        val minZ = entity.posZ - halfW
+        val maxZ = entity.posZ + halfW
 
         var tMin = 0f
         var tMax = rangeValue + 1f
 
         fun slab(o: Float, d: Float, lo: Float, hi: Float): Boolean {
-            if (kotlin.math.abs(d) < 1e-6f) return o in lo..hi
+            if (abs(d) < 1e-6f) return o in lo..hi
             val t1 = (lo - o) / d
             val t2 = (hi - o) / d
             tMin = max(tMin, min(t1, t2))
@@ -158,30 +319,7 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
                 slab(origin.z, dz, minZ, maxZ)
     }
 
-    private fun searchForTargets(): List<Entity> {
-        val player = session.localPlayer
-        return session.level.entityMap.values
-            .filter { it.distance(player) <= rangeValue }
-            .filter { it.isTarget() }
-            .sortedBy { it.distance(player) }
-    }
-
-    private fun Entity.isTarget(): Boolean {
-        return when (this) {
-            is LocalPlayer -> false
-            is Player -> {
-                if (!playersOnly) return false
-
-
-                if (antiBot && isBot()) return false
-
-                true
-            }
-            is EntityUnknown -> mobsOnly && isMob()
-            else -> false
-        }
-    }
-
+    // ---- movement extras -----------------------------------------------------------------
 
     private fun teleportTo(entity: Entity) {
         val player = session.localPlayer
@@ -217,7 +355,6 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
         )
     }
 
-
     private fun strafeAroundTarget(entity: Entity) {
         val pos = entity.vec3Position
         strafeAngle += strafeSpeed
@@ -236,10 +373,5 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
                 tick = session.localPlayer.tickExists
             }
         )
-    }
-
-
-    private fun EntityUnknown.isMob(): Boolean {
-        return this.identifier in MobList.mobTypes
     }
 }

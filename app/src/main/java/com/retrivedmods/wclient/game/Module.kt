@@ -1,5 +1,6 @@
 package com.retrivedmods.wclient.game
 
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,8 +26,22 @@ abstract class Module(
         get() = _isEnabled
         set(value) {
             _isEnabled = value
-            if (value) onEnabled() else onDisabled()
+            try {
+                if (value) onEnabled() else onDisabled()
+            } catch (t: Throwable) {
+                Log.e("Module", "Toggle failed for module '$name'", t)
+                // A module that cannot start must not stay half-enabled.
+                if (value) _isEnabled = false
+            }
         }
+
+    /** Consecutive packet-handler failures; ModuleManager disables the module when it gets too high. */
+    @Volatile
+    var failureCount = 0
+
+    /** Short extra text shown after the name in the ArrayList (e.g. the current mode). */
+    open val suffix: String?
+        get() = null
 
     val isSessionCreated: Boolean
         get() = ::session.isInitialized

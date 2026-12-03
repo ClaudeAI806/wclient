@@ -67,6 +67,7 @@ import com.retrivedmods.wclient.game.module.visual.WorldStateModule
 import com.retrivedmods.wclient.game.module.visual.ZoomModule
 import com.retrivedmods.wclient.game.module.visual.TargetHudModule
 import com.retrivedmods.wclient.game.module.world.FreeCameraModule
+import android.util.Log
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -164,60 +165,104 @@ object ModuleManager {
         }
     }
 
-    fun saveConfig() {
+    private const val MAX_CONSECUTIVE_FAILURES = 5
 
-        if (!AppContext.isInitialized) {
-            return
+    /**
+     * Called when a module throws inside a packet handler. One broken module must never take the
+     * whole relay down; after repeated failures it is switched off.
+     */
+    fun reportFailure(module: Module, error: Throwable) {
+        module.failureCount++
+        if (module.failureCount <= 3) {
+            Log.e("ModuleManager", "Module '${module.name}' failed (${module.failureCount}/$MAX_CONSECUTIVE_FAILURES)", error)
         }
-
-        val configsDir = AppContext.instance.filesDir.resolve("configs")
-        configsDir.mkdirs()
-
-        val config = configsDir.resolve("UserConfig.json")
-        val jsonObject = buildJsonObject {
-            put("modules", buildJsonObject {
-                _modules.forEach {
-                    if (it.private) {
-                        return@forEach
-                    }
-                    put(it.name, it.toJson())
+        if (module.failureCount >= MAX_CONSECUTIVE_FAILURES && module.isEnabled) {
+            module.failureCount = 0
+            try {
+                module.isEnabled = false
+                if (module.isSessionCreated) {
+                    module.session.displayClientMessage(
+                        "§l§c[WClient] §r§7${module.name} §8» §cdisabled after repeated errors"
+                    )
                 }
-            })
+            } catch (t: Throwable) {
+                Log.e("ModuleManager", "Could not disable '${module.name}'", t)
+            }
         }
-
-        config.writeText(json.encodeToString(JsonObject.serializer(), jsonObject))
     }
 
-    fun loadConfig() {
-
+    @Synchronized
+    fun saveConfig() {
         if (!AppContext.isInitialized) {
-            return
-        }
-
-        val configsDir = AppContext.instance.filesDir.resolve("configs")
-        configsDir.mkdirs()
-
-        val config = configsDir.resolve("UserConfig.json")
-        if (!config.exists()) {
-            return
-        }
-
-        val jsonString = config.readText()
-        if (jsonString.isEmpty()) {
             return
         }
 
         try {
-            val jsonObject = json.parseToJsonElement(jsonString).jsonObject
-            val modules = jsonObject["modules"]?.jsonObject ?: return
+            val configsDir = AppContext.instance.filesDir.resolve("configs")
+            configsDir.mkdirs()
 
-            _modules.forEach { module ->
-                (modules[module.name] as? JsonObject)?.let {
-                    module.fromJson(it)
-                }
+            val config = configsDir.resolve("UserConfig.json")
+            val backup = configsDir.resolve("UserConfig.json.bak")
+            val temp = configsDir.resolve("UserConfig.json.tmp")
+
+            val text = exportConfig()
+
+            // Write to a temp file first so a crash mid-write can never corrupt the real config.
+            temp.writeText(text)
+            if (config.exists()) {
+                config.copyTo(backup, overwrite = true)
+            }
+            if (!temp.renameTo(config)) {
+                config.writeText(text)
+                temp.delete()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e("ModuleManager", "Failed to save config", e)
+        }
+    }
+
+    @Synchronized
+    fun loadConfig() {
+        if (!AppContext.isInitialized) {
+            return
+        }
+
+        val configsDir = AppContext.instance.filesDir.resolve("configs")
+        configsDir.mkdirs()
+
+        val config = configsDir.resolve("UserConfig.json")
+        val backup = configsDir.resolve("UserConfig.json.bak")
+
+        if (!applyConfigFile(config) && backup.exists()) {
+            Log.w("ModuleManager", "Config unreadable, restoring from backup")
+            applyConfigFile(backup)
+        }
+    }
+
+    /** Returns true when the file was read; a bad entry for one module never blocks the others. */
+    private fun applyConfigFile(file: File): Boolean {
+        if (!file.exists()) {
+            return false
+        }
+        return try {
+            val jsonString = file.readText()
+            if (jsonString.isBlank()) {
+                return false
+            }
+            val modules = json.parseToJsonElement(jsonString).jsonObject["modules"]?.jsonObject
+                ?: return false
+
+            _modules.forEach { module ->
+                try {
+                    (modules[module.name] as? JsonObject)?.let { module.fromJson(it) }
+                } catch (t: Throwable) {
+                    Log.e("ModuleManager", "Bad config for module '${module.name}'", t)
+                }
+            }
+            true
+        } catch (e: Exception) {
+            Log.e("ModuleManager", "Failed to read ${file.name}", e)
+            false
         }
     }
 

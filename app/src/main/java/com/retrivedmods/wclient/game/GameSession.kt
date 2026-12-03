@@ -100,7 +100,12 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
             if (!module.isSessionCreated) {
                 module.session = this
             }
-            module.beforePacketBound(interceptablePacket)
+            try {
+                module.beforePacketBound(interceptablePacket)
+                module.failureCount = 0
+            } catch (t: Throwable) {
+                ModuleManager.reportFailure(module, t)
+            }
             if (interceptablePacket.isIntercepted) {
                 return true
             }
@@ -111,7 +116,11 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
 
     override fun afterPacketBound(packet: BedrockPacket) {
         for (module in ModuleManager.modules) {
-            module.afterPacketBound(packet)
+            try {
+                module.afterPacketBound(packet)
+            } catch (t: Throwable) {
+                ModuleManager.reportFailure(module, t)
+            }
         }
     }
 
@@ -121,7 +130,11 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
         startGameReceived = false
 
         for (module in ModuleManager.modules) {
-            module.onDisconnect(reason)
+            try {
+                module.onDisconnect(reason)
+            } catch (t: Throwable) {
+                Log.e("GameSession", "onDisconnect failed for ${module.name}", t)
+            }
         }
     }
 

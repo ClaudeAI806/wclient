@@ -40,6 +40,9 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
     private var rotateIndex = 0
     private var lastPlaceTime = 0L
 
+    override val suffix: String?
+        get() = blockMode.name.lowercase().replace('_', ' ')
+
     override fun onEnabled() {
         super.onEnabled()
         knownSolid.clear()

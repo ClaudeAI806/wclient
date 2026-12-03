@@ -44,7 +44,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -97,12 +100,14 @@ class ArrayListOverlay : OverlayWindow() {
     private var gradientIntensity by mutableStateOf(1.0f)
     private var glowEffect by mutableStateOf(false)
     private var smoothGradient by mutableStateOf(true)
+    private var showSuffix by mutableStateOf(true)
 
     data class ModuleInfo(
         val name: String,
         val category: String,
         val isEnabled: Boolean,
-        val priority: Int
+        val priority: Int,
+        val suffix: String? = null
     )
 
     companion object {
@@ -192,6 +197,10 @@ class ArrayListOverlay : OverlayWindow() {
 
         fun setSmoothGradient(smooth: Boolean) {
             overlayInstance.smoothGradient = smooth
+        }
+
+        fun setShowSuffix(show: Boolean) {
+            overlayInstance.showSuffix = show
         }
     }
 
@@ -386,7 +395,15 @@ class ArrayListOverlay : OverlayWindow() {
                 .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
             Text(
-                text = module.name.translatedSelf,
+                text = buildAnnotatedString {
+                    append(module.name.translatedSelf)
+                    val extra = module.suffix
+                    if (showSuffix && !extra.isNullOrBlank()) {
+                        withStyle(SpanStyle(color = Color.White.copy(alpha = 0.6f), fontSize = (fontSize - 2).coerceAtLeast(6).sp)) {
+                            append("  $extra")
+                        }
+                    }
+                },
                 color = if (smoothGradient && colorMode == ArrayListModule.ColorMode.SMOOTH_GRADIENT) Color.White else moduleColor,
                 fontSize = fontSize.sp,
                 fontWeight = FontWeight.Medium,

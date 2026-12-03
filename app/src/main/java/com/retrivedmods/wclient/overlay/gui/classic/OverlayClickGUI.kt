@@ -1,32 +1,23 @@
 package com.retrivedmods.wclient.overlay.gui.classic
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.view.WindowManager
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -39,20 +30,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.retrivedmods.wclient.R
+import com.retrivedmods.wclient.BuildConfig
+import com.retrivedmods.wclient.game.Module
 import com.retrivedmods.wclient.game.ModuleCategory
 import com.retrivedmods.wclient.game.ModuleManager
 import com.retrivedmods.wclient.overlay.OverlayManager
 import com.retrivedmods.wclient.overlay.OverlayWindow
 
 /**
- * ClickGUI v2: search bar + category pills on top, one scrolling list of module cards below.
- * Search looks through every category at once; with an empty search the selected pill is shown.
+ * ClickGUI v3 (landscape-first, two panes):
+ *  - left   : category list
+ *  - top    : All / On / Off tabs + search
+ *  - middle : module checkboxes (tap name = show settings, tap box = toggle)
+ *  - bottom : settings of the selected module
  */
 class OverlayClickGUI : OverlayWindow() {
 
@@ -71,132 +65,134 @@ class OverlayClickGUI : OverlayWindow() {
     override val layoutParams: WindowManager.LayoutParams
         get() = _layoutParams
 
+    private enum class StateFilter(val label: String) { ALL("All"), ON("On"), OFF("Off") }
+
     private var selectedCategory by mutableStateOf(ModuleCategory.Combat)
+    private var selectedModuleName by mutableStateOf<String?>(null)
+    private var filter by mutableStateOf(StateFilter.ALL)
     private var query by mutableStateOf("")
 
     @Composable
     override fun Content() {
-        val context = LocalContext.current
         val snackbarHostState = remember { SnackbarHostState() }
-        val noRipple = remember { MutableInteractionSource() }
+        val panelShape = RoundedCornerShape(14.dp)
+        val allModules = ModuleManager.modules.filter { !it.private }
 
         Box(
             Modifier
                 .fillMaxSize()
                 .background(Color(0x99000000))
-                .clickable(interactionSource = noRipple, indication = null) {
-                    OverlayManager.dismissOverlayWindow(this)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    OverlayManager.dismissOverlayWindow(this@OverlayClickGUI)
                 },
             contentAlignment = Alignment.Center
         ) {
-            Box(
+            Column(
                 Modifier
-                    .fillMaxWidth(0.94f)
-                    .fillMaxHeight(0.92f)
-                    .clip(RoundedCornerShape(22.dp))
+                    .fillMaxWidth(0.96f)
+                    .fillMaxHeight(0.94f)
+                    .clip(panelShape)
                     .background(GuiColors.Panel)
+                    .border(1.5.dp, GuiColors.Accent, panelShape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             ) {
-                Column(Modifier.fillMaxSize().padding(14.dp)) {
-                    TopBar(
-                        onDiscord = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://discord.gg/N2Gejr8Fbp")))
-                        },
-                        onClose = { OverlayManager.dismissOverlayWindow(this@OverlayClickGUI) }
+                // title strip
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val version = BuildConfig.VERSION_NAME.ifBlank { "dev" }
+                    Text(
+                        "WClient v$version  |  ${allModules.size} Modules  |  ${allModules.count { it.isEnabled }} Enabled",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
                     )
-                    Box(Modifier.padding(top = 10.dp))
-                    CategoryRow()
-                    Box(Modifier.padding(top = 10.dp))
-                    Box(Modifier.fillMaxSize()) {
-                        Body(snackbarHostState)
+                    Text(
+                        "✕",
+                        color = GuiColors.TextDim,
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .clickable { OverlayManager.dismissOverlayWindow(this@OverlayClickGUI) }
+                            .padding(horizontal = 6.dp)
+                    )
+                }
+                Box(Modifier.fillMaxWidth().padding(top = 0.dp).background(GuiColors.Accent).padding(top = 1.dp))
+
+                Row(Modifier.fillMaxSize()) {
+                    // sidebar
+                    Column(
+                        Modifier
+                            .width(104.dp)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(8.dp)
+                    ) {
+                        ModuleCategory.entries.forEach { category ->
+                            SidebarItem(category.displayName, query.isBlank() && selectedCategory == category) {
+                                query = ""
+                                selectedCategory = category
+                                selectedModuleName = null
+                            }
+                        }
+                    }
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(GuiColors.Accent))
+
+                    // content
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        if (query.isBlank() && selectedCategory == ModuleCategory.Config) {
+                            ConfigurationScreen(snackbarHostState = snackbarHostState)
+                        } else {
+                            ModulePane(allModules)
+                        }
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
+                        )
                     }
                 }
-                SnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
-                )
             }
         }
     }
 
     @Composable
-    private fun TopBar(onDiscord: () -> Unit, onClose: () -> Unit) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "WClient",
-                color = GuiColors.Accent,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Box(Modifier.padding(start = 12.dp).weight(1f)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    placeholder = { Text("Search modules…", color = GuiColors.TextDim, fontSize = 12.sp) },
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = GuiColors.Text,
-                        unfocusedTextColor = GuiColors.Text,
-                        focusedBorderColor = GuiColors.Accent,
-                        unfocusedBorderColor = GuiColors.Border,
-                        focusedContainerColor = GuiColors.Card,
-                        unfocusedContainerColor = GuiColors.Card
-                    )
-                )
-            }
-            IconButton(onClick = onDiscord) {
-                Icon(
-                    painterResource(R.drawable.ic_discord),
-                    contentDescription = "Discord",
-                    tint = GuiColors.TextDim,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            IconButton(onClick = onClose) {
-                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = GuiColors.TextDim)
-            }
-        }
-    }
-
-    @Composable
-    private fun CategoryRow() {
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ModuleCategory.entries.forEach { category ->
-                val count = if (category == ModuleCategory.Config) null else
-                    ModuleManager.modules.count { !it.private && it.category == category }
-                CategoryPill(
-                    label = category.displayName,
-                    selected = query.isBlank() && selectedCategory == category,
-                    count = count
-                ) {
-                    query = ""
-                    selectedCategory = category
+    private fun ModulePane(allModules: List<Module>) {
+        val q = query.trim().lowercase().replace('_', ' ')
+        val visible = allModules
+            .filter { if (q.isNotEmpty()) true else it.category == selectedCategory }
+            .filter { q.isEmpty() || it.name.lowercase().replace('_', ' ').contains(q) }
+            .filter {
+                when (filter) {
+                    StateFilter.ALL -> true
+                    StateFilter.ON -> it.isEnabled
+                    StateFilter.OFF -> !it.isEnabled
                 }
             }
-        }
-    }
+        val selected = visible.firstOrNull { it.name == selectedModuleName } ?: visible.firstOrNull()
 
-    @Composable
-    private fun Body(snackbarHostState: SnackbarHostState) {
-        if (query.isNotBlank()) {
-            val q = query.trim().lowercase()
-            val results = ModuleManager.modules.filter {
-                !it.private && it.name.lowercase().replace("_", " ").contains(q.replace("_", " "))
+        Column(Modifier.fillMaxSize().padding(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StateFilter.entries.forEach { f ->
+                    TabPill(f.label, filter == f) { filter = f }
+                    Spacer(Modifier.width(6.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                SearchField(query, { query = it }, Modifier.width(150.dp))
             }
-            ModuleList(results)
-            return
-        }
 
-        Crossfade(targetState = selectedCategory, animationSpec = tween(180), label = "gui_category") { category ->
-            if (category == ModuleCategory.Config) {
-                ConfigurationScreen(snackbarHostState = snackbarHostState)
-            } else {
-                ModuleList(ModuleManager.modules.filter { !it.private && it.category == category })
+            Box(Modifier.weight(0.42f).fillMaxWidth().padding(top = 6.dp)) {
+                ModuleGrid(visible, selected) { selectedModuleName = it.name }
+            }
+
+            Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(GuiColors.Accent).padding(top = 1.dp))
+
+            Box(Modifier.weight(0.58f).fillMaxWidth()) {
+                SettingsPane(selected)
             }
         }
     }

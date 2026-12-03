@@ -106,8 +106,8 @@ class LocalPlayer(val session: GameSession) : Player(0L, 0L, UUID.randomUUID(), 
         session.clientBound(levelSoundEventPacket)
     }
 
-    fun attack(entity: Entity) {
-        swing()
+    fun attack(entity: Entity, doSwing: Boolean = true, clickPosition: Vector3f = Vector3f.ZERO) {
+        if (doSwing) swing()
 
         val inventoryTransactionPacket = InventoryTransactionPacket()
         inventoryTransactionPacket.transactionType = InventoryTransactionType.ITEM_USE_ON_ENTITY
@@ -116,7 +116,7 @@ class LocalPlayer(val session: GameSession) : Player(0L, 0L, UUID.randomUUID(), 
         inventoryTransactionPacket.hotbarSlot = inventory.heldItemSlot
         inventoryTransactionPacket.itemInHand = inventory.hand
         inventoryTransactionPacket.playerPosition = vec3Position
-        inventoryTransactionPacket.clickPosition = Vector3f.ZERO
+        inventoryTransactionPacket.clickPosition = clickPosition
 
         session.serverBound(inventoryTransactionPacket)
     }

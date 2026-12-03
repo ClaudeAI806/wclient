@@ -30,6 +30,7 @@ class ArrayListModule : Module("arraylist", ModuleCategory.Misc) {
     private val gradientIntensity by floatValue("Gradient Intensity", 1.0f, 0.5f..3.0f)
     private val glowEffect by boolValue("Glow Effect", true)
     private val smoothGradient by boolValue("Smooth Gradient", true)
+    private val showSuffix by boolValue("Suffix", true)
 
     private var lastUpdateTime = 0L
     private val updateInterval = 50L
@@ -76,6 +77,7 @@ class ArrayListModule : Module("arraylist", ModuleCategory.Misc) {
         ArrayListOverlay.setGradientIntensity(gradientIntensity)
         ArrayListOverlay.setGlowEffect(glowEffect)
         ArrayListOverlay.setSmoothGradient(smoothGradient)
+        ArrayListOverlay.setShowSuffix(showSuffix)
     }
 
     private fun startUpdateLoop() {
@@ -103,7 +105,8 @@ class ArrayListModule : Module("arraylist", ModuleCategory.Misc) {
                     name = module.name,
                     category = module.category.name,
                     isEnabled = module.isEnabled,
-                    priority = calculatePriority(module)
+                    priority = calculatePriority(module),
+                    suffix = module.suffix
                 )
             }
 
