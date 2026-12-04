@@ -101,7 +101,7 @@ public abstract class BedrockSession {
         }
 
         if (this.packetHandler != null) try {
-            this.packetHandler.onDisconnect(this.disconnectReason);
+            this.packetHandler.onDisconnect(this.disconnectReason == null ? "" : this.disconnectReason.toString());
         } catch (Exception e) {
             log.error("Exception thrown while handling disconnect", e);
         }

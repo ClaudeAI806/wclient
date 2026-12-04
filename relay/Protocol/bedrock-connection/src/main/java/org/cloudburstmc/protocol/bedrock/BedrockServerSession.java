@@ -25,7 +25,7 @@ public class BedrockServerSession extends BedrockSession {
         } else {
             finalReason = reason;
         }
-        packet.setKickMessage(finalReason);
+        packet.setKickMessage(finalReason.toString());
         this.sendPacketImmediately(packet);
 
         if (!this.isSubClient()) {
