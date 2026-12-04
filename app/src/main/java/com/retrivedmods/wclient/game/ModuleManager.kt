@@ -50,6 +50,7 @@ import com.retrivedmods.wclient.game.module.motion.HighJumpModule
 import com.retrivedmods.wclient.game.module.motion.JetPackModule
 import com.retrivedmods.wclient.game.module.motion.MotionFlyModule
 import com.retrivedmods.wclient.game.module.motion.PlayerTPModule
+import com.retrivedmods.wclient.game.module.motion.DamageFlyModule
 import com.retrivedmods.wclient.game.module.motion.ScaffoldModule
 import com.retrivedmods.wclient.game.module.motion.SpeedModule
 import com.retrivedmods.wclient.game.module.motion.SpiderModule
@@ -121,6 +122,7 @@ object ModuleManager {
             add(AntiAFKModule())
             add(SpiderModule())
             add(ScaffoldModule())
+            add(DamageFlyModule())
 
             // Visual
             add(DamageTextModule())
