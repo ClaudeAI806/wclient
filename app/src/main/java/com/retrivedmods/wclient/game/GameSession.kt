@@ -11,7 +11,7 @@ import com.retrivedmods.wclient.game.world.Level
 import com.retrivedmods.wrelay.WRelaySession
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket
-import org.cloudburstmc.protocol.bedrock.packet.ItemComponentPacket
+import org.cloudburstmc.protocol.bedrock.packet.ItemRegistryPacket
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket
 import org.cloudburstmc.protocol.bedrock.packet.TextPacket
 import org.cloudburstmc.protocol.bedrock.definition.SimpleDefinitionRegistry
@@ -74,7 +74,7 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
                 }
             }
 
-            is ItemComponentPacket -> {
+            is ItemRegistryPacket -> {
                 try {
                     val itemDefinitions = SimpleDefinitionRegistry.builder<ItemDefinition>()
                         .addAll(packet.items)
@@ -83,9 +83,9 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
                     wRelaySession.server.peer.codecHelper.itemDefinitions = itemDefinitions
                     wRelaySession.client?.peer?.codecHelper?.itemDefinitions = itemDefinitions
 
-                    Log.i("GameSession", "Successfully updated codecHelper from ItemComponentPacket: ${packet.items.size} items")
+                    Log.i("GameSession", "Successfully updated codecHelper from ItemRegistryPacket: ${packet.items.size} items")
                 } catch (e: Exception) {
-                    Log.e("GameSession", "Failed to update codecHelper from ItemComponentPacket", e)
+                    Log.e("GameSession", "Failed to update codecHelper from ItemRegistryPacket", e)
                 }
             }
         }

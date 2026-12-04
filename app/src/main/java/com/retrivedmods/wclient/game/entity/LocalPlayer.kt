@@ -58,7 +58,7 @@ class LocalPlayer(val session: GameSession) : Player(0L, 0L, UUID.randomUUID(), 
             packet.authoritativeMovementMode = AuthoritativeMovementMode.SERVER
             inventoriesServerAuthoritative = packet.isInventoriesServerAuthoritative
             blockBreakServerAuthoritative = packet.isServerAuthoritativeBlockBreaking
-            soundServerAuthoritative = packet.networkPermissions.isServerAuthSounds
+            soundServerAuthoritative = packet.networkPermissions.serverAuthSounds()
 
             reset()
         }
