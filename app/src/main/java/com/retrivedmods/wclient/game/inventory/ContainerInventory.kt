@@ -23,7 +23,7 @@ class ContainerInventory(containerId: Int, val type: ContainerType) :
                         it.source.type == InventorySource.Type.CONTAINER &&
                         it.source.containerId == containerId
             }.forEach {
-                Log.d("ContainerInventory", "Transaction action: slot ${it.slot} ${it.fromItem.definition?.identifier ?: "AIR"} -> ${it.toItem.definition?.identifier ?: "AIR"}")
+                Log.d("ContainerInventory", "Transaction action: slot ${it.slot} ${it.fromItem.definition?.identifier() ?: "AIR"} -> ${it.toItem.definition?.identifier() ?: "AIR"}")
                 content[it.slot] = it.toItem
             }
         }
@@ -34,10 +34,10 @@ class ContainerInventory(containerId: Int, val type: ContainerType) :
             
             // Debug: Log first few items
             content.take(5).forEachIndexed { index, item ->
-                Log.d("ContainerInventory", "Content[$index]: ${item.definition?.identifier ?: "AIR"} x${item.count} valid:${item.isValid}")
+                Log.d("ContainerInventory", "Content[$index]: ${item.definition?.identifier() ?: "AIR"} x${item.count} valid:${item.isValid}")
             }
         } else if (packet is InventorySlotPacket && packet.containerId == containerId) {
-            Log.d("ContainerInventory", "Received InventorySlotPacket for container $containerId slot ${packet.slot}: ${packet.item.definition?.identifier ?: "AIR"} x${packet.item.count}")
+            Log.d("ContainerInventory", "Received InventorySlotPacket for container $containerId slot ${packet.slot}: ${packet.item.definition?.identifier() ?: "AIR"} x${packet.item.count}")
             content[packet.slot] = packet.item
         }
     }

@@ -194,7 +194,7 @@ class ESPModule : Module("esp", ModuleCategory.Visual) {
     }
 
     private fun getMaterial(item: ItemData): String {
-        val id = item.definition?.identifier?.lowercase() ?: ""
+        val id = item.definition?.identifier()?.lowercase() ?: ""
         return when {
             "netherite" in id -> "netherite"
             "diamond" in id -> "diamond"

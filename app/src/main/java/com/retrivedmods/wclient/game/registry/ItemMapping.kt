@@ -12,7 +12,7 @@ class ItemMapping(private val runtimeToItem: Map<Int, ItemDefinition>) : Definit
     }
 
     override fun isRegistered(definition: ItemDefinition): Boolean {
-        return definition is UnknownItemDefinition || getDefinition(definition.runtimeId) == definition
+        return definition is UnknownItemDefinition || getDefinition(definition.runtimeId()) == definition
     }
 
     companion object {

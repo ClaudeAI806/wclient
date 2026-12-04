@@ -23,7 +23,7 @@ class BlockMapping(
     }
 
     override fun isRegistered(definition: org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition): Boolean {
-        return definition is UnknownBlockDefinition || getDefinition(definition.runtimeId) == definition
+        return definition is UnknownBlockDefinition || getDefinition(definition.runtimeId()) == definition
     }
 
     companion object {

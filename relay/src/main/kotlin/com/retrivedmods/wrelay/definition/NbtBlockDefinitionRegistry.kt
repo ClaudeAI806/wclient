@@ -32,14 +32,11 @@ class NbtBlockDefinitionRegistry(
 
     override fun isRegistered(definition: BlockDefinition?): Boolean {
         if (definition == null) return false
-        return hashed || definitions.get(definition.runtimeId) == definition
+        return hashed || definitions.get(definition.runtimeId()) == definition
     }
 
-    @JvmRecord
-    data class NbtBlockDefinition(val runtimeId: Int, val tag: NbtMap) : BlockDefinition {
-        override fun getRuntimeId(): Int {
-            return runtimeId
-        }
+    data class NbtBlockDefinition(val id: Int, val tag: NbtMap) : BlockDefinition {
+        override fun runtimeId(): Int = id
     }
 
 }

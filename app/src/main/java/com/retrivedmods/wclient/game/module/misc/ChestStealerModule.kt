@@ -284,7 +284,7 @@ class ChestStealerModule : Module("ChestStealer", ModuleCategory.Misc) {
     }
 
     private fun getItemPriority(item: ItemData): Int {
-        val identifier = item.definition?.identifier ?: return 0
+        val identifier = item.definition?.identifier() ?: return 0
 
 
         if (JUNK_ITEMS.contains(identifier)) return 0
@@ -329,7 +329,7 @@ class ChestStealerModule : Module("ChestStealer", ModuleCategory.Misc) {
                     val item = playerInventory.content.getOrNull(slot) ?: continue
                     if (item == ItemData.AIR) continue
 
-                    val identifier = item.definition?.identifier ?: continue
+                    val identifier = item.definition?.identifier() ?: continue
 
                     if (identifier.contains(armorType, ignoreCase = true)) {
                         val tier = getArmorTier(item)
@@ -374,7 +374,7 @@ class ChestStealerModule : Module("ChestStealer", ModuleCategory.Misc) {
     private fun getArmorTier(item: ItemData?): Int {
         if (item == null || item == ItemData.AIR) return 0
 
-        val identifier = item.definition?.identifier ?: return 0
+        val identifier = item.definition?.identifier() ?: return 0
 
         val baseTier = when {
             identifier.contains("netherite") -> 5
@@ -395,14 +395,14 @@ class ChestStealerModule : Module("ChestStealer", ModuleCategory.Misc) {
     }
 
     private fun findTargetSlot(item: ItemData, playerInventory: PlayerInventory): Int? {
-        val identifier = item.definition?.identifier
+        val identifier = item.definition?.identifier()
 
 
         if (identifier != null) {
             for (i in 9 until 36) {
                 val invItem = playerInventory.content[i]
                 if (invItem != ItemData.AIR &&
-                    invItem.definition?.identifier == identifier &&
+                    invItem.definition?.identifier() == identifier &&
                     invItem.count < 64) {
                     return i
                 }
@@ -411,7 +411,7 @@ class ChestStealerModule : Module("ChestStealer", ModuleCategory.Misc) {
             for (i in 0 until 9) {
                 val invItem = playerInventory.content[i]
                 if (invItem != ItemData.AIR &&
-                    invItem.definition?.identifier == identifier &&
+                    invItem.definition?.identifier() == identifier &&
                     invItem.count < 64) {
                     return i
                 }

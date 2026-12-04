@@ -45,7 +45,7 @@ class AutoTotemModule : Module("Auto Totem", ModuleCategory.Combat) {
     }
 
     private fun isTotem(item: ItemData): Boolean {
-        return item != ItemData.AIR && item.definition?.identifier == "minecraft:totem_of_undying"
+        return item != ItemData.AIR && item.definition?.identifier() == "minecraft:totem_of_undying"
     }
 
     private fun findTotemInInventory(player: LocalPlayer): Int? {

@@ -114,7 +114,7 @@ class WRelaySession internal constructor(
 
         init {
             packetHandler = object : BedrockPacketHandler {
-                override fun onDisconnect(reason: CharSequence) {
+                override fun onDisconnect(reason: String) {
                     println("Client disconnect: $reason")
                     runCatching {
                         client?.disconnect()
@@ -173,7 +173,7 @@ class WRelaySession internal constructor(
         init {
             packetHandler = object : BedrockPacketHandler {
 
-                override fun onDisconnect(reason: CharSequence) {
+                override fun onDisconnect(reason: String) {
                     println("Server disconnect: $reason")
                     runCatching {
                         server.disconnect(reason.toString())
