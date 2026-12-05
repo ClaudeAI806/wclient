@@ -58,6 +58,8 @@ class AutoCodecPacketListener(
         /** The inventory serializer override was written for (and only tested on) protocols up to 898. */
         private const val PATCH_MAX_PROTOCOL = 898
 
+    }
+
     private fun patchCodecIfNeeded(codec: BedrockCodec): BedrockCodec {
         return if (patchCodec && codec.protocolVersion in 730..PATCH_MAX_PROTOCOL) {
             codec.toBuilder()
