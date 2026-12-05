@@ -20,11 +20,25 @@ class AutoCodecPacketListener(
     companion object {
 
         private fun fetchCodecForProtocol(protocolVersion: Int): BedrockCodec {
-            val codec = CodecRegistry.getClosestCodec(protocolVersion)
-            
+            var codec = CodecRegistry.getClosestCodec(protocolVersion)
+
+            // Hotfix releases (for example 26.31 - 26.33) can carry their own protocol number while
+            // the packet layout is the one of the feature release before them. In that case reuse the
+            // closest older codec but announce the protocol number the client really uses, otherwise
+            // the real server would refuse us as "outdated".
+            val gap = protocolVersion - codec.protocolVersion
+            if (gap in 1..MAX_HOTFIX_GAP) {
+                println("Protocol $protocolVersion is not registered, deriving it from ${codec.protocolVersion} (${codec.minecraftVersion})")
+                codec = codec.toBuilder()
+                    .protocolVersion(protocolVersion)
+                    .build()
+            } else if (gap != 0) {
+                println("WARNING: client protocol $protocolVersion is not supported, falling back to ${codec.protocolVersion} (${codec.minecraftVersion})")
+            }
+
             val minecraftVersion = CodecRegistry.getMinecraftVersion(codec.protocolVersion)
             val supportedVersions = VersionDetector.getSupportedVersionsForProtocol(codec.protocolVersion)
-            
+
             println("Selected codec for protocol $protocolVersion:")
             println("  - Codec protocol: ${codec.protocolVersion}")
             println("  - Minecraft version: ${codec.minecraftVersion}")
@@ -34,14 +48,18 @@ class AutoCodecPacketListener(
             if (supportedVersions.isNotEmpty()) {
                 println("  - Supported versions: ${supportedVersions.joinToString(", ")}")
             }
-            
+
             return codec
         }
 
-    }
+        /** How far above a known codec a protocol may be and still count as a hotfix of it. */
+        private const val MAX_HOTFIX_GAP = 50
+
+        /** The inventory serializer override was written for (and only tested on) protocols up to 898. */
+        private const val PATCH_MAX_PROTOCOL = 898
 
     private fun patchCodecIfNeeded(codec: BedrockCodec): BedrockCodec {
-        return if (patchCodec && codec.protocolVersion > 729) {
+        return if (patchCodec && codec.protocolVersion in 730..PATCH_MAX_PROTOCOL) {
             codec.toBuilder()
                 .updateSerializer(InventoryContentPacket::class.java, InventoryContentSerializer_v729.INSTANCE)
                 .updateSerializer(InventorySlotPacket::class.java, InventorySlotSerializer_v729.INSTANCE)
