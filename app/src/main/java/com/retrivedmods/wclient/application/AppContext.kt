@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Process
 import com.retrivedmods.wclient.activity.CrashHandlerActivity
+import com.retrivedmods.wclient.util.DebugLog
 
 class AppContext : Application(), Thread.UncaughtExceptionHandler {
 
@@ -22,6 +23,7 @@ class AppContext : Application(), Thread.UncaughtExceptionHandler {
         instance = this
 
         Thread.setDefaultUncaughtExceptionHandler(this)
+        DebugLog.start(this)
     }
 
     override fun uncaughtException(t: Thread, e: Throwable) {

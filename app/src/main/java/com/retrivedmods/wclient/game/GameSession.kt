@@ -90,8 +90,17 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
             }
         }
 
-        localPlayer.onPacketBound(packet)
-        level.onPacketBound(packet)
+        // A packet this client cannot digest must never stop the other modules or the forwarding.
+        try {
+            localPlayer.onPacketBound(packet)
+        } catch (t: Throwable) {
+            Log.e("GameSession", "localPlayer failed on ${packet.javaClass.simpleName}", t)
+        }
+        try {
+            level.onPacketBound(packet)
+        } catch (t: Throwable) {
+            Log.e("GameSession", "level failed on ${packet.javaClass.simpleName}", t)
+        }
 
         val interceptablePacket = InterceptablePacket(packet)
 
