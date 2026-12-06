@@ -9,7 +9,7 @@ import org.cloudburstmc.protocol.bedrock.data.LocatorBarWaypoint;
 import org.cloudburstmc.protocol.bedrock.packet.LocatorBarPacket;
 import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
-import java.awt.*;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 import java.util.UUID;
 
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)

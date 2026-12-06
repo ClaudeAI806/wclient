@@ -5,7 +5,7 @@ import lombok.*;
 import org.jose4j.json.internal.json_simple.JSONObject;
 import org.jose4j.json.internal.json_simple.JSONValue;
 
-import java.awt.Color;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 import java.util.Collections;
 import java.util.List;
 

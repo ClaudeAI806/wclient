@@ -7,7 +7,7 @@ import org.cloudburstmc.protocol.bedrock.codec.v818.serializer.PrimitiveShapesSe
 import org.cloudburstmc.protocol.bedrock.data.primitiveshape.*;
 import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
-import java.awt.*;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 
 public class PrimitiveShapesSerializer_v859 extends PrimitiveShapesSerializer_v818 {
 

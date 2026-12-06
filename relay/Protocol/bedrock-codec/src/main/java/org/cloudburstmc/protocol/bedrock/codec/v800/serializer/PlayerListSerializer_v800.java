@@ -5,7 +5,7 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.bedrock.codec.v649.serializer.PlayerListSerializer_v649;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerListPacket;
 
-import java.awt.*;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 
 public class PlayerListSerializer_v800 extends PlayerListSerializer_v649 {
 

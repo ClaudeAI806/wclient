@@ -14,7 +14,7 @@ import org.cloudburstmc.protocol.bedrock.util.DefinitionUtils;
 import org.cloudburstmc.protocol.bedrock.util.OptionalBoolean;
 import org.cloudburstmc.protocol.bedrock.util.Preconditions;
 
-import java.awt.*;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 
 public class CameraInstructionSerializer_618 implements BedrockPacketSerializer<CameraInstructionPacket> {
 

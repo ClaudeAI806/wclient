@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.awt.*;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 
 /**
  * CameraInstructionFade represents a camera instruction that fades the screen to a specified

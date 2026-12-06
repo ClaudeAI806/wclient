@@ -31,9 +31,10 @@ class WRelaySession internal constructor(
                     it.peer.codecHelper.cameraPresetDefinitions = server.peer.codecHelper.cameraPresetDefinitions
                     it.peer.codecHelper.encodingSettings = server.peer.codecHelper.encodingSettings
 
-                    var pair: Pair<BedrockPacket, Boolean>
                     var processedCount = 0
-                    while (packetQueue.poll().also { packetPair -> pair = packetPair } != null) {
+                    while (true) {
+                        // poll() returns null when the queue is empty; that must end the loop, not throw.
+                        val pair: Pair<BedrockPacket, Boolean> = packetQueue.poll() ?: break
                         try {
                             if (pair.second) {
                                 it.sendPacketImmediately(pair.first)

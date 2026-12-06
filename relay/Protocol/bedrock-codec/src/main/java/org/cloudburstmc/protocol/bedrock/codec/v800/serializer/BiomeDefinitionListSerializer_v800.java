@@ -17,7 +17,7 @@ import org.cloudburstmc.protocol.bedrock.util.*;
 import org.cloudburstmc.protocol.bedrock.util.index.Indexed;
 import org.cloudburstmc.protocol.bedrock.util.index.IndexedList;
 
-import java.awt.*;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;

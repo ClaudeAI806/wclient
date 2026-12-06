@@ -9,7 +9,7 @@ import org.cloudburstmc.protocol.bedrock.util.SequencedHashSet;
 import org.cloudburstmc.protocol.bedrock.util.VarInts;
 import org.cloudburstmc.protocol.bedrock.util.index.IndexedList;
 
-import java.awt.*;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 import java.util.List;
 
 public class BiomeDefinitionListSerializer_v844 extends BiomeDefinitionListSerializer_v827 {

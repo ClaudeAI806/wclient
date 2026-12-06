@@ -4,8 +4,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
 
-import java.awt.*;
-import java.awt.image.BufferedImage;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 import java.io.ByteArrayOutputStream;
 import java.util.Objects;
 
@@ -125,18 +124,4 @@ public class ImageData {
         }
     }
 
-    public static ImageData from(BufferedImage image) {
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        for (int y = 0; y < image.getHeight(); y++) {
-            for (int x = 0; x < image.getWidth(); x++) {
-                Color color = new Color(image.getRGB(x, y), true);
-                outputStream.write(color.getRed());
-                outputStream.write(color.getGreen());
-                outputStream.write(color.getBlue());
-                outputStream.write(color.getAlpha());
-            }
-        }
-        image.flush();
-        return new ImageData(image.getWidth(), image.getHeight(), outputStream.toByteArray());
-    }
 }

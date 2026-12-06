@@ -4,7 +4,7 @@ import lombok.Data;
 import org.cloudburstmc.math.vector.Vector2f;
 import org.cloudburstmc.math.vector.Vector3f;
 
-import java.awt.*;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 
 /**
  * Represents a waypoint entry in the locator bar packet.

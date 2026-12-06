@@ -7,7 +7,7 @@ import lombok.ToString;
 import org.cloudburstmc.protocol.bedrock.data.BuildPlatform;
 import org.cloudburstmc.protocol.bedrock.data.skin.SerializedSkin;
 
-import java.awt.*;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 import java.util.List;
 import java.util.UUID;
 

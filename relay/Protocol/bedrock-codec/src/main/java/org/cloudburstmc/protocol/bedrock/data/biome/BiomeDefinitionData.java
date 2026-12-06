@@ -5,7 +5,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import org.cloudburstmc.protocol.bedrock.util.index.Indexable;
 import org.cloudburstmc.protocol.bedrock.util.index.Unindexed;
 
-import java.awt.*;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 import java.util.List;
 
 /**

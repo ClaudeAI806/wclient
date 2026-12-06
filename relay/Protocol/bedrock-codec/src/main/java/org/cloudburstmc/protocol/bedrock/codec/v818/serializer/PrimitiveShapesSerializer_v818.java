@@ -9,7 +9,7 @@ import org.cloudburstmc.protocol.bedrock.packet.PrimitiveShapesPacket;
 import org.cloudburstmc.protocol.bedrock.util.TriConsumer;
 import org.cloudburstmc.protocol.bedrock.util.VarInts;
 
-import java.awt.*;
+import org.cloudburstmc.protocol.bedrock.util.Color;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
