@@ -1,6 +1,7 @@
 package org.cloudburstmc.protocol.bedrock.netty.codec.packet;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.MessageToMessageCodec;
 import io.netty.util.internal.logging.InternalLogger;
@@ -14,7 +15,10 @@ import org.cloudburstmc.protocol.bedrock.netty.BedrockPacketWrapper;
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UnknownPacket;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static java.util.Objects.requireNonNull;
 
@@ -69,7 +73,13 @@ public abstract class BedrockPacketCodec extends MessageToMessageCodec<ByteBuf, 
             int index = msg.readerIndex();
             this.decodeHeader(msg, wrapper);
             wrapper.setHeaderLength(msg.readerIndex() - index);
-            wrapper.setPacket(this.codec.tryDecode(helper, msg, wrapper.getPacketId(), this.inboundRecipient));
+            int bodyStart = msg.readerIndex();
+            try {
+                wrapper.setPacket(this.codec.tryDecode(helper, msg, wrapper.getPacketId(), this.inboundRecipient));
+            } catch (Throwable failure) {
+                // A relay must not swallow packets it cannot read: that leaves the player stuck forever.
+                wrapper.setPacket(recover(msg, bodyStart, wrapper.getPacketId(), failure));
+            }
             out.add(wrapper.retain());
         } catch (Throwable t) {
             if (log.isDebugEnabled()) {
@@ -79,6 +89,72 @@ public abstract class BedrockPacketCodec extends MessageToMessageCodec<ByteBuf, 
         } finally {
             wrapper.release();
         }
+    }
+
+    /** Packet ids whose failure was already reported (keeps the log readable). */
+    private static final Set<Integer> REPORTED_FAILURES = ConcurrentHashMap.newKeySet();
+
+    /** Older layouts, newest first. Built lazily so a problem here can never break normal decoding. */
+    private static final class Fallbacks {
+        static final List<BedrockCodec> CODECS = build();
+
+        private static List<BedrockCodec> build() {
+            List<BedrockCodec> list = new ArrayList<>();
+            try {
+                list.add(org.cloudburstmc.protocol.bedrock.codec.v975.Bedrock_v975.CODEC);
+                list.add(org.cloudburstmc.protocol.bedrock.codec.v944.Bedrock_v944.CODEC);
+                list.add(org.cloudburstmc.protocol.bedrock.codec.v924.Bedrock_v924.CODEC);
+                list.add(org.cloudburstmc.protocol.bedrock.codec.v898.Bedrock_v898.CODEC);
+            } catch (Throwable ignored) {
+                // keep whatever could be built
+            }
+            return list;
+        }
+    }
+
+    private BedrockPacket recover(ByteBuf msg, int bodyStart, int packetId, Throwable failure) {
+        // 1) Some servers (and version translators) still send the layout of an older version.
+        //    Decode with that layout; the packet is then re-encoded with the layout this client expects.
+        try {
+            for (BedrockCodec fallback : Fallbacks.CODECS) {
+                if (fallback.getProtocolVersion() == this.codec.getProtocolVersion()) {
+                    continue;
+                }
+                try {
+                    msg.readerIndex(bodyStart);
+                    BedrockPacket packet = fallback.tryDecode(fallback.createHelper(), msg, packetId, this.inboundRecipient);
+                    if (!msg.isReadable()) {
+                        if (REPORTED_FAILURES.add(packetId)) {
+                            System.out.println("Packet " + packetId + " (" + packet.getClass().getSimpleName()
+                                    + ") does not match codec " + this.codec.getProtocolVersion()
+                                    + ", decoded with the layout of " + fallback.getProtocolVersion());
+                        }
+                        return packet;
+                    }
+                } catch (Throwable ignored) {
+                    // try the next layout
+                }
+            }
+        } catch (Throwable ignored) {
+            // fall through to raw forwarding
+        }
+
+        // 2) Forward the bytes untouched so the client can still read the packet itself.
+        msg.readerIndex(bodyStart);
+        int length = msg.readableBytes();
+        if (REPORTED_FAILURES.add(packetId)) {
+            int head = Math.min(48, length);
+            int tail = Math.min(160, length);
+            System.out.println("Packet " + packetId + " could not be decoded with codec "
+                    + this.codec.getProtocolVersion() + " (" + failure.getClass().getSimpleName() + ": "
+                    + String.valueOf(failure.getMessage()).split("\n")[0] + "), forwarding " + length + " raw bytes");
+            System.out.println("  RAW head: " + ByteBufUtil.hexDump(msg, bodyStart, head));
+            System.out.println("  RAW tail: " + ByteBufUtil.hexDump(msg, bodyStart + length - tail, tail));
+        }
+        UnknownPacket raw = new UnknownPacket();
+        raw.setPacketId(packetId);
+        raw.setPayload(msg.readRetainedSlice(length));
+        return raw;
     }
 
     public abstract void encodeHeader(ByteBuf buf, BedrockPacketWrapper msg);
