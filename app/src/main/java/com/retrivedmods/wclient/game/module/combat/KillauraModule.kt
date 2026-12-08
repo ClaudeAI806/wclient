@@ -37,6 +37,11 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
 
     enum class AuraType { NEAREST, SWITCH, MULTI }
 
+    /** LOCK = instant aim, APPROXIMATE = touch-screen like aim (idea from ProtoHax), NONE = never rotate. */
+    enum class RotationMode { NONE, LOCK, APPROXIMATE }
+
+    enum class PriorityMode { DISTANCE, HEALTH, DIRECTION }
+
     // ---- targets -------------------------------------------------------------------------
     private val targetPlayers by boolValue("target_players", true)
     private val targetMobs by boolValue("target_mobs", false)
@@ -46,7 +51,8 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
     // ---- aura ----------------------------------------------------------------------------
     private val auraType by enumValue("aura_type", AuraType.NEAREST, AuraType::class.java)
     private val rangeValue by floatValue("range", 7f, 2f..10f)
-    private val cpsValue by intValue("cps", 20, 1..30)
+    private val cpsMin by intValue("cps_min", 12, 1..30)
+    private val cpsMax by intValue("cps_max", 18, 1..30)
     private val packets by intValue("packets", 1, 1..10)
     private val maxTargets by intValue("max_targets", 5, 1..10)
 
@@ -54,7 +60,10 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
     private val hurtCheck by boolValue("hurt_check", false)
     private val hurtWindowMs by intValue("hurt_window_ms", 450, 100..1000)
     private val simulateNative by boolValue("simulate_native_attack", false)
-    private val rotations by boolValue("rotations", true)
+    private val rotationMode by enumValue("rotation_mode", RotationMode.LOCK, RotationMode::class.java)
+    private val priorityMode by enumValue("priority_mode", PriorityMode.DISTANCE, PriorityMode::class.java)
+    private val reversePriority by boolValue("reverse_priority", false)
+    private val failRate by floatValue("fail_rate", 0f, 0f..1f)
     private val targetLock by boolValue("target_lock", false)
 
     // Only attack the entity that is under the crosshair (ray vs. hitbox)
@@ -77,6 +86,10 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
 
     // ---- state ---------------------------------------------------------------------------
     private var lastAttackTime = 0L
+    private var currentDelay = 60L
+    private var aimPitch = 0f
+    private var aimYaw = 0f
+    private var aimInit = false
     private var tpCooldown = 0L
     private var strafeAngle = 0f
     private var lockedTargetId = -1L
@@ -96,6 +109,7 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
     }
 
     private fun reset() {
+        aimInit = false
         lockedTargetId = -1L
         switchIndex = 0
         hurtTimes.clear()
@@ -115,14 +129,20 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
         if (packet !is PlayerAuthInputPacket) return
 
         val now = System.currentTimeMillis()
-        val delay = 1000L / cpsValue.coerceAtLeast(1)
-        if (now - lastAttackTime < delay) return
+        if (now - lastAttackTime < currentDelay) return
 
         val targets = pickTargets(now)
-        if (targets.isEmpty()) return
+        if (targets.isEmpty()) {
+            aimInit = false
+            return
+        }
 
         // Rotation used both for the ray test and (optionally) written into the packet.
-        val aim = if (rotations) aimAngles(targets.first()) else null
+        val aim = when (rotationMode) {
+            RotationMode.NONE -> null
+            RotationMode.LOCK -> aimAngles(targets.first())
+            RotationMode.APPROXIMATE -> approximateAim(targets.first())
+        }
         if (aim != null) {
             packet.rotation = Vector3f.from(aim.first, aim.second, aim.second)
         }
@@ -138,12 +158,21 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
                 tpCooldown = now
             }
 
+            // A deliberate miss: swing only, like a real player who clicks past the target.
+            if (failRate > 0f && Random.nextFloat() < failRate) {
+                if (swing) session.localPlayer.swing()
+                continue
+            }
+
             repeat(packets) { attackOnce(target) }
 
             if (strafe) strafeAroundTarget(target)
         }
 
         lastAttackTime = now
+        val low = minOf(cpsMin, cpsMax).coerceAtLeast(1)
+        val high = maxOf(cpsMin, cpsMax).coerceAtLeast(low)
+        currentDelay = 1000L / Random.nextInt(low, high + 1)
     }
 
     private fun trackHurt(packet: EntityEventPacket) {
@@ -196,8 +225,8 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
             .filter { it.distance(player) <= rangeValue }
             .filter { it.isTarget() }
             .filter { !hurtCheck || !isHurtRecently(it, now) }
-            .sortedBy { it.distance(player) }
             .toList()
+            .let { sortByPriority(it, player) }
 
         if (candidates.isEmpty()) {
             lockedTargetId = -1L
@@ -220,6 +249,56 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
 
         if (targetLock) lockedTargetId = chosen.first().runtimeEntityId
         return chosen
+    }
+
+    private fun sortByPriority(list: List<Entity>, player: LocalPlayer): List<Entity> {
+        val sorted = when (priorityMode) {
+            PriorityMode.DISTANCE -> list.sortedBy { it.distance(player) }
+            PriorityMode.HEALTH -> list.sortedBy { it.attributes["minecraft:health"]?.value ?: Float.MAX_VALUE }
+            PriorityMode.DIRECTION -> {
+                val look = player.vec3Rotation // x = pitch, y = yaw
+                list.sortedBy {
+                    val angles = aimAngles(it)
+                    angleBetween(look.x, look.y, angles.first, angles.second)
+                }
+            }
+        }
+        return if (reversePriority) sorted.asReversed() else sorted
+    }
+
+    private fun wrapDegrees(value: Float): Float {
+        var d = value % 360f
+        if (d >= 180f) d -= 360f
+        if (d < -180f) d += 360f
+        return d
+    }
+
+    private fun angleBetween(pitch1: Float, yaw1: Float, pitch2: Float, yaw2: Float): Float {
+        val dy = wrapDegrees(yaw2 - yaw1)
+        val dp = pitch2 - pitch1
+        return sqrt(dy * dy + dp * dp)
+    }
+
+    /**
+     * Touch-screen like aiming (ported from ProtoHax): the view only moves once the target is far
+     * enough away from where we already look, and then in uneven steps.
+     */
+    private fun approximateAim(entity: Entity): Pair<Float, Float> {
+        val player = session.localPlayer
+        if (!aimInit) {
+            aimPitch = player.rotationPitch
+            aimYaw = player.rotationYaw
+            aimInit = true
+        }
+        val full = aimAngles(entity)
+        val targetPitch = full.first / 2f
+        val targetYaw = full.second
+
+        if (angleBetween(aimPitch, aimYaw, targetPitch, targetYaw) >= 50f) {
+            aimYaw += wrapDegrees(targetYaw - aimYaw) / 0.8f
+            aimPitch += (targetPitch - aimPitch) / 0.6f
+        }
+        return aimPitch to aimYaw
     }
 
     private fun Entity.isTarget(): Boolean {

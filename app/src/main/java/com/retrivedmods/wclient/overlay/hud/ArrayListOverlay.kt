@@ -26,6 +26,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Text
@@ -101,6 +106,7 @@ class ArrayListOverlay : OverlayWindow() {
     private var glowEffect by mutableStateOf(false)
     private var smoothGradient by mutableStateOf(true)
     private var showSuffix by mutableStateOf(true)
+    private var listStyle by mutableStateOf(ArrayListModule.ListStyle.PC)
 
     data class ModuleInfo(
         val name: String,
@@ -202,6 +208,10 @@ class ArrayListOverlay : OverlayWindow() {
         fun setShowSuffix(show: Boolean) {
             overlayInstance.showSuffix = show
         }
+
+        fun setListStyle(style: ArrayListModule.ListStyle) {
+            overlayInstance.listStyle = style
+        }
     }
 
     private data class DisplayItem(val info: ModuleInfo, val visible: Boolean)
@@ -283,6 +293,41 @@ class ArrayListOverlay : OverlayWindow() {
         }
     }
 
+    /** Flat PC-client style row: dark translucent background, coloured text, bar on the right edge. */
+    @Composable
+    private fun PcModuleItem(module: ModuleInfo, color: Color) {
+        Row(
+            modifier = Modifier
+                .height(IntrinsicSize.Min)
+                .background(Color(0xB30A0A10)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = buildAnnotatedString {
+                    append(module.name.translatedSelf)
+                    val extra = module.suffix
+                    if (showSuffix && !extra.isNullOrBlank()) {
+                        withStyle(SpanStyle(color = Color(0xFFB4B4C4), fontSize = (fontSize - 2).coerceAtLeast(6).sp)) {
+                            append("  $extra")
+                        }
+                    }
+                },
+                color = color,
+                fontSize = fontSize.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = FontFamily.SansSerif,
+                style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(1f, 1f), 2f)),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+            )
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(color)
+            )
+        }
+    }
+
     @Composable
     private fun ModuleItem(
         module: ModuleInfo,
@@ -292,6 +337,10 @@ class ArrayListOverlay : OverlayWindow() {
         isLast: Boolean
     ) {
         val moduleColor = getModuleColor(index, rainbowOffset, totalModules, module.category)
+        if (listStyle == ArrayListModule.ListStyle.PC) {
+            PcModuleItem(module, moduleColor)
+            return
+        }
         val borderWidth = if (showBorder) 2.dp else 0.dp
 
         val fontFamily = when (fontStyle) {

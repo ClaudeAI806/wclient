@@ -31,6 +31,7 @@ class ArrayListModule : Module("arraylist", ModuleCategory.Misc) {
     private val glowEffect by boolValue("Glow Effect", true)
     private val smoothGradient by boolValue("Smooth Gradient", true)
     private val showSuffix by boolValue("Suffix", true)
+    private val listStyle by enumValue("Style", ListStyle.PC, ListStyle::class.java)
 
     private var lastUpdateTime = 0L
     private val updateInterval = 50L
@@ -78,6 +79,7 @@ class ArrayListModule : Module("arraylist", ModuleCategory.Misc) {
         ArrayListOverlay.setGlowEffect(glowEffect)
         ArrayListOverlay.setSmoothGradient(smoothGradient)
         ArrayListOverlay.setShowSuffix(showSuffix)
+        ArrayListOverlay.setListStyle(listStyle)
     }
 
     private fun startUpdateLoop() {
@@ -137,6 +139,9 @@ class ArrayListModule : Module("arraylist", ModuleCategory.Misc) {
             lastUpdateTime = currentTime
         }
     }
+
+    /** PC = flat translucent rows with a colour bar on the right, CLASSIC = the old rounded look. */
+    enum class ListStyle { PC, CLASSIC }
 
     enum class SortMode {
         LENGTH, ALPHABETICAL, CATEGORY, CUSTOM
