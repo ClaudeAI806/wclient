@@ -13,59 +13,53 @@ import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket
 import org.cloudburstmc.protocol.bedrock.packet.MobEquipmentPacket
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket
 import org.cloudburstmc.protocol.bedrock.packet.UpdateBlockPacket
+import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * Scaffold v3.
+ * Scaffold v4.
  *
- * Block modes:
- *  - NORMAL        : uses the block in the currently held slot only.
- *  - KEEP_SLOT     : finds a block in the hotbar, switches once and stays on it.
- *  - RAPID_SWITCH  : cycles through every hotbar slot that holds blocks, one slot per placement.
+ * The target is the block one level below your feet, `look_ahead` blocks in the direction you walk.
+ * Standing still, it is the block right under you. A block can only be placed next to a block we
+ * already know is solid (the ground you stand on, or one we placed), which is also what the server checks.
  *
- * Save Y   : while you are in the air (jumping / falling) blocks keep being placed at the height you
- *            were standing at, so you bridge on one level instead of climbing.
- * Tower    : placing a block under you while jumping straight up (disable to stop upward building).
- * Servers  : comma separated list of server hosts the module is allowed to run on (empty = every server).
- *
- * The relay has no chunk data, so support blocks are tracked locally: the block you stood on and every
- * block this module placed. When the server answers with an UpdateBlockPacket for a position we tried
- * to fill and it is still air, that position is forgotten again and retried.
+ * Rotation : NONE keeps your view, BACK looks down at the block behind you (pitch is sent in the packet).
+ * CPS      : placements per second are picked between cps_min and cps_max.
+ * Servers  : comma separated host filter, empty = every server.
  */
 class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
 
     enum class BlockMode { NORMAL, KEEP_SLOT, RAPID_SWITCH }
+    enum class RotationMode { NONE, BACK }
 
     private val blockMode by enumValue("block_mode", BlockMode.RAPID_SWITCH, BlockMode::class.java)
-    private val placeDelay by intValue("place_delay_ms", 40, 0..300)
-    private val delayJitter by intValue("delay_jitter_ms", 0, 0..100)
-    private val saveY by boolValue("save_y", true)
-    private val tower by boolValue("tower", true)
+    private val rotationMode by enumValue("rotation", RotationMode.BACK, RotationMode::class.java)
+    private val rotationPitch by intValue("rotation_pitch", 80, 30..90)
+    private val cpsMin by intValue("cps_min", 12, 1..30)
+    private val cpsMax by intValue("cps_max", 16, 1..30)
+    private val lookAhead by floatValue("look_ahead", 0.7f, 0f..1.5f)
     private val swing by boolValue("swing", true)
     private val restoreSlot by boolValue("restore_slot", true)
     private val allowedServers by stringValue("servers", "", null)
 
     private val knownSolid = HashSet<Vector3i>()
     private val pending = HashMap<Vector3i, Long>()
-    private var savedBlockY: Int? = null
     private var originalSlot = -1
     private var currentSlot = -1
     private var rotateIndex = 0
     private var lastPlaceTime = 0L
-    private var nextDelay = 0L
+    private var nextDelay = 60L
 
     override val suffix: String?
         get() = blockMode.name.lowercase().replace('_', ' ')
 
     override fun onEnabled() {
         super.onEnabled()
-        knownSolid.clear()
-        pending.clear()
-        savedBlockY = null
+        clearState()
         rotateIndex = 0
-        lastPlaceTime = 0L
-        nextDelay = placeDelay.toLong()
         if (isSessionCreated) {
             originalSlot = session.localPlayer.inventory.heldItemSlot
             currentSlot = originalSlot
@@ -77,15 +71,16 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
         if (isSessionCreated && restoreSlot && originalSlot in 0..8 && currentSlot != originalSlot) {
             sendEquip(originalSlot)
         }
-        knownSolid.clear()
-        pending.clear()
-        savedBlockY = null
+        clearState()
     }
 
     override fun onDisconnect(reason: String) {
+        clearState()
+    }
+
+    private fun clearState() {
         knownSolid.clear()
         pending.clear()
-        savedBlockY = null
     }
 
     override fun beforePacketBound(interceptablePacket: InterceptablePacket) {
@@ -102,54 +97,94 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
 
         val eye = packet.position ?: return
         val onGround = packet.inputData.contains(PlayerAuthInputData.VERTICAL_COLLISION)
-        val jumping = packet.inputData.contains(PlayerAuthInputData.JUMP_DOWN)
 
+        // Bedrock reports the position at eye height, so the feet are EYE_HEIGHT lower.
+        val feetX = eye.x
         val feetY = eye.y - EYE_HEIGHT
-        val x = floor(eye.x).toInt()
-        val z = floor(eye.z).toInt()
-        val currentY = floor(feetY - 0.5f).toInt()
+        val feetZ = eye.z
+        val tileX = floor(feetX).toInt()
+        val tileY = floor(feetY).toInt()
+        val tileZ = floor(feetZ).toInt()
 
-        // Remember the block we are standing on as a valid support block + the height to keep.
-        if (onGround) {
-            knownSolid.add(Vector3i.from(x, currentY, z))
-            savedBlockY = currentY
-        }
-        if (knownSolid.size > 512) knownSolid.clear()
+        // The block we stand on is solid: this is the first support block we know about.
+        if (onGround) knownSolid.add(Vector3i.from(tileX, tileY - 1, tileZ))
+        if (knownSolid.size > 1024) knownSolid.clear()
 
         val now = System.currentTimeMillis()
         pending.entries.removeAll { now - it.value > PENDING_TIMEOUT_MS }
-
         if (now - lastPlaceTime < nextDelay) return
 
-        // Save Y: keep the stored height while airborne (unless we clearly went down on purpose).
-        val saved = savedBlockY
-        val y = when {
-            saveY && !onGround && saved != null && currentY >= saved - 3 -> if (tower && jumping) currentY else saved
-            else -> currentY
+        val playerPos = Vector3f.from(feetX, eye.y, feetZ)
+        val dir = walkDirection(packet)
+
+        val target = if (dir == null) {
+            // Standing still: fill the block right under the feet.
+            Vector3i.from(tileX, tileY - 1, tileZ)
+        } else {
+            // Walking: the block one level down, `look_ahead` blocks in front of the feet.
+            val aheadX = feetX + dir.first * (0.5f + lookAhead)
+            val aheadZ = feetZ + dir.second * (0.5f + lookAhead)
+            Vector3i.from(floor(aheadX).toInt(), tileY - 1, floor(aheadZ).toInt())
         }
 
-        if (!tower && !onGround && jumping && saved != null && y > saved) return
+        tryPlace(target, packet, now, playerPos)
+    }
 
-        val target = Vector3i.from(x, y, z)
-        if (target in knownSolid || target in pending) return // already solid / waiting for the server
+    private fun tryPlace(target: Vector3i, packet: PlayerAuthInputPacket, now: Long, playerPos: Vector3f) {
+        if (target in knownSolid || target in pending) return
 
         val support = findSupport(target) ?: return
         val slot = pickSlot() ?: return
-        if (placeBlock(support.first, support.second, slot, eye)) {
+
+        if (rotationMode == RotationMode.BACK) {
+            // Look down at the block we are placing on.
+            val yaw = packet.rotation?.y ?: session.localPlayer.rotationYaw
+            packet.rotation = Vector3f.from(rotationPitch.toFloat(), yaw, yaw)
+        }
+
+        if (placeBlock(support.first, support.second, slot, playerPos)) {
             knownSolid.add(target)
             pending[target] = now
             lastPlaceTime = now
-            nextDelay = placeDelay.toLong() + if (delayJitter > 0) Random.nextLong(0, delayJitter + 1L) else 0L
+            val low = minOf(cpsMin, cpsMax).coerceAtLeast(1)
+            val high = maxOf(cpsMin, cpsMax).coerceAtLeast(low)
+            nextDelay = 1000L / Random.nextInt(low, high + 1)
         }
     }
 
-    /** If the server rejected a placement the position is still air: forget it so it is retried. */
+    /** Unit vector (x, z) of the horizontal direction we walk in, or null when standing still. */
+    private fun walkDirection(packet: PlayerAuthInputPacket): Pair<Float, Float>? {
+        val yawDeg = packet.rotation?.y ?: session.localPlayer.rotationYaw
+        val yaw = Math.toRadians(yawDeg.toDouble())
+        val input = packet.inputData
+
+        val forward = (if (input.contains(PlayerAuthInputData.UP)) 1f else 0f) -
+                (if (input.contains(PlayerAuthInputData.DOWN)) 1f else 0f)
+        val strafe = (if (input.contains(PlayerAuthInputData.RIGHT)) 1f else 0f) -
+                (if (input.contains(PlayerAuthInputData.LEFT)) 1f else 0f)
+
+        if (forward != 0f || strafe != 0f) {
+            val dx = (-sin(yaw) * forward - cos(yaw) * strafe).toFloat()
+            val dz = (cos(yaw) * forward - sin(yaw) * strafe).toFloat()
+            val len = sqrt(dx * dx + dz * dz)
+            if (len > 1e-4f) return dx / len to dz / len
+        }
+
+        // No movement keys: use the real motion if we are moving.
+        val player = session.localPlayer
+        val mx = player.motionX
+        val mz = player.motionZ
+        val speed = sqrt(mx * mx + mz * mz)
+        if (speed > 0.02f) return mx / speed to mz / speed
+        return null
+    }
+
+    /** If the server rejected a placement, the position is still air: forget it so it can be retried. */
     private fun onServerBlockUpdate(packet: UpdateBlockPacket) {
         val pos = packet.blockPosition ?: return
         if (pending.remove(pos) == null) return
         val definition = packet.definition ?: return
-        val name = definition.toString().lowercase()
-        if (name.contains("air")) {
+        if (definition.toString().lowercase().contains("air")) {
             knownSolid.remove(pos)
         }
     }
@@ -161,7 +196,6 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
         if (list.isEmpty()) return true
 
         val host: String = readServerHost() ?: return true // unknown address: do not lock the user out
-
         return list.any { host.contains(it) }
     }
 
@@ -189,9 +223,7 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
 
         return when (blockMode) {
             BlockMode.NORMAL -> inv.heldItemSlot.takeIf { isPlaceable(inv.content[it]) }
-            BlockMode.KEEP_SLOT -> {
-                if (currentSlot in blockSlots) currentSlot else blockSlots.first()
-            }
+            BlockMode.KEEP_SLOT -> if (currentSlot in blockSlots) currentSlot else blockSlots.first()
             BlockMode.RAPID_SWITCH -> {
                 rotateIndex = (rotateIndex + 1) % blockSlots.size
                 blockSlots[rotateIndex]
