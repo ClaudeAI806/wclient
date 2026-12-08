@@ -52,6 +52,8 @@ import com.retrivedmods.wclient.game.module.motion.MotionFlyModule
 import com.retrivedmods.wclient.game.module.motion.PlayerTPModule
 import com.retrivedmods.wclient.game.module.motion.DamageFlyModule
 import com.retrivedmods.wclient.game.module.world.AutoEatModule
+import com.retrivedmods.wclient.game.module.world.AutoHouseModule
+import com.retrivedmods.wclient.game.module.visual.MusicModule
 import com.retrivedmods.wclient.game.module.world.AutoBoxModule
 import com.retrivedmods.wclient.game.module.motion.ScaffoldModule
 import com.retrivedmods.wclient.game.module.motion.SpeedModule
@@ -128,6 +130,8 @@ object ModuleManager {
             add(ScaffoldModule())
             add(DamageFlyModule())
             add(AutoEatModule())
+            add(AutoHouseModule())
+            add(MusicModule())
             add(AutoBoxModule())
 
             // Visual
