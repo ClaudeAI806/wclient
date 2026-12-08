@@ -251,7 +251,7 @@ private fun <T : Enum<T>> EnumCycle(value: EnumValue<T>) {
 @Composable
 private fun ListCycle(value: ListValue) {
     CycleRow(value.name.translatedSelf, value.value.name) {
-        val items = value.listItems.toList()
+        val items = value.listItems
         if (items.isNotEmpty()) {
             val index = items.indexOf(value.value)
             value.value = items[(index + 1) % items.size]
