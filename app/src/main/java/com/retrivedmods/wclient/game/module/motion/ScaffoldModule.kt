@@ -55,6 +55,7 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
     private val knownSolid = HashSet<Vector3i>()
     private val pending = HashMap<Vector3i, Long>()
     private var lockedY: Int? = null
+    private var lastGroundY: Int? = null
     private var originalSlot = -1
     private var currentSlot = -1
     private var rotateIndex = 0
@@ -90,6 +91,7 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
         knownSolid.clear()
         pending.clear()
         lockedY = null
+        lastGroundY = null
     }
 
     override fun beforePacketBound(interceptablePacket: InterceptablePacket) {
@@ -119,6 +121,7 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
         if (onGround) {
             knownSolid.add(Vector3i.from(tileX, groundY, tileZ))
             if (lockedY == null) lockedY = groundY
+            lastGroundY = groundY
         }
         if (knownSolid.size > 1024) knownSolid.clear()
 
@@ -130,7 +133,10 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
         if (now - lastPlaceTime < nextDelay) return
 
         val feet = Vector3f.from(feetX, feetY, feetZ)
-        if (placeCells(tileX, level, tileZ, packet, now, feet)) {
+        val eyePos = Vector3f.from(eye.x, eye.y, eye.z)
+        // In the air we only fill cells beside us, never the cell we are jumping away from.
+        val airborne = !onGround
+        if (placeCells(tileX, level, tileZ, packet, now, feet, eyePos, airborne)) {
             lastPlaceTime = now
             val low = minOf(cpsMin, cpsMax).coerceAtLeast(1)
             val high = maxOf(cpsMin, cpsMax).coerceAtLeast(low)
@@ -141,7 +147,8 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
     /** Fills the cell under the feet first, then the cells around it at the same height. */
     private fun placeCells(
         tileX: Int, level: Int, tileZ: Int,
-        packet: PlayerAuthInputPacket, now: Long, feet: Vector3f
+        packet: PlayerAuthInputPacket, now: Long, feet: Vector3f,
+        eyePos: Vector3f, airborne: Boolean
     ): Boolean {
         val candidates = listOf(
             Vector3i.from(tileX, level, tileZ),
@@ -154,6 +161,8 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
         var count = 0
         for (target in candidates) {
             if (count >= blocksPerTick) break
+            // While jumping the cell right under us is the one we just left: skip it.
+            if (airborne && target.x == tileX && target.z == tileZ) continue
             if (target in knownSolid || target in pending) continue
             if (!withinReach(target, feet)) continue
 
@@ -165,7 +174,7 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
                 packet.rotation = Vector3f.from(rotationPitch.toFloat(), yaw, yaw)
             }
 
-            if (placeBlock(support.first, support.second, slot, feet)) {
+            if (placeBlock(support.first, support.second, slot, eyePos)) {
                 knownSolid.add(target)
                 pending[target] = now
                 count++
