@@ -51,6 +51,7 @@ import com.retrivedmods.wclient.game.module.motion.JetPackModule
 import com.retrivedmods.wclient.game.module.motion.MotionFlyModule
 import com.retrivedmods.wclient.game.module.motion.PlayerTPModule
 import com.retrivedmods.wclient.game.module.motion.DamageFlyModule
+import com.retrivedmods.wclient.game.module.world.AutoEatModule
 import com.retrivedmods.wclient.game.module.motion.ScaffoldModule
 import com.retrivedmods.wclient.game.module.motion.SpeedModule
 import com.retrivedmods.wclient.game.module.motion.SpiderModule
@@ -123,6 +124,7 @@ object ModuleManager {
             add(SpiderModule())
             add(ScaffoldModule())
             add(DamageFlyModule())
+            add(AutoEatModule())
 
             // Visual
             add(DamageTextModule())
