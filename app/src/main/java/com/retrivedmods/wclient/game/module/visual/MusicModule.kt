@@ -27,7 +27,7 @@ class MusicModule : Module("music", ModuleCategory.Visual) {
     private val track by stringValue("track", "", null)
     private val loop by boolValue("loop", false)
     private val volume by floatValue("volume", 0.6f, 0f..1f)
-    private val next by boolValue("next", false)
+    private var next by boolValue("next", false)
 
     private var player: MediaPlayer? = null
     private var songs: List<File> = emptyList()
