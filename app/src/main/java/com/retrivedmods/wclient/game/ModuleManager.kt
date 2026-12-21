@@ -15,6 +15,7 @@ import com.retrivedmods.wclient.game.module.combat.AntiBotModule
 import com.retrivedmods.wclient.game.module.combat.HitboxModule
 import com.retrivedmods.wclient.game.module.combat.KillauraModule
 import com.retrivedmods.wclient.game.module.combat.TriggerBotModule
+import com.retrivedmods.wclient.game.module.combat.VelocityModule
 import com.retrivedmods.wclient.game.module.combat.WAuraModule
 import com.retrivedmods.wclient.game.module.combat.AutoFightModule
 import com.retrivedmods.wclient.game.module.combat.AutoHvHModule
@@ -102,6 +103,7 @@ object ModuleManager {
             add(KillauraModule())
             add(AimbotModule())
             add(AntiBotModule())
+            add(VelocityModule())
             add(AutoFightModule())
             add(InfiniteAuraModule())
             add(ACAModule())
