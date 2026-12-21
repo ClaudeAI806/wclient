@@ -10,6 +10,7 @@ import com.retrivedmods.wclient.game.module.combat.AntiKnockbackModule
 import com.retrivedmods.wclient.game.module.combat.CrystalSmashModule
 import com.retrivedmods.wclient.game.module.combat.EnemyHunterModule
 import com.retrivedmods.wclient.game.module.combat.HitAndRunModule
+import com.retrivedmods.wclient.game.module.combat.AimbotModule
 import com.retrivedmods.wclient.game.module.combat.HitboxModule
 import com.retrivedmods.wclient.game.module.combat.KillauraModule
 import com.retrivedmods.wclient.game.module.combat.TriggerBotModule
@@ -98,6 +99,7 @@ object ModuleManager {
             add(WAuraModule())
             add(HotbarSwitcherModule())
             add(KillauraModule())
+            add(AimbotModule())
             add(AutoFightModule())
             add(InfiniteAuraModule())
             add(ACAModule())
