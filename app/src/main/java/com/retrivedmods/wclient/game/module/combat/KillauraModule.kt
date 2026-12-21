@@ -413,26 +413,12 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
             is Player -> {
                 if (!targetPlayers) return false
                 if (FriendManager.isFriend(uuid)) return false
-                if (antiBot && isBot()) return false
+                if (antiBot && AntiBotModule.check(this)) return false
                 true
             }
             is EntityUnknown -> if (isMob()) targetMobs else targetOther
             else -> false
         }
-    }
-
-    private fun Player.isBot(): Boolean {
-        if (this is LocalPlayer) return false
-
-        val playerListEntry = session.level.playerMap[this.uuid] ?: return true
-
-        val name = playerListEntry.name?.toString() ?: ""
-        if (name.isBlank()) return true
-
-        val xuid = playerListEntry.xuid ?: ""
-        if (xuid.isEmpty() || xuid == "0") return true
-
-        return false
     }
 
     private fun EntityUnknown.isMob(): Boolean {

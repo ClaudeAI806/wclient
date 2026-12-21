@@ -169,17 +169,9 @@ class AimbotModule : Module("aimbot", ModuleCategory.Combat) {
         is LocalPlayer -> false
         is Player -> targetPlayers &&
                 !FriendManager.isFriend(uuid) &&
-                !(antiBot && isBot())
+                !(antiBot && AntiBotModule.check(this))
         is EntityUnknown -> targetMobs && identifier in MobList.mobTypes
         else -> false
-    }
-
-    private fun Player.isBot(): Boolean {
-        val entry = session.level.playerMap[this.uuid] ?: return true
-        val name = entry.name?.toString() ?: ""
-        if (name.isBlank()) return true
-        val xuid = entry.xuid ?: ""
-        return xuid.isEmpty() || xuid == "0"
     }
 
     private fun isHoldingWeapon(): Boolean {
