@@ -1,5 +1,6 @@
 package com.retrivedmods.wclient.game.module.combat
 
+import com.retrivedmods.wclient.game.ActionBarManager
 import com.retrivedmods.wclient.game.InterceptablePacket
 import com.retrivedmods.wclient.game.Module
 import com.retrivedmods.wclient.game.ModuleCategory
@@ -21,7 +22,7 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * KillAura v2.
+ * KillAura v3.
  *
  * Targets      : Players / Mobs / Other (each can be switched on separately).
  * Aura Type    : NEAREST (closest only), SWITCH (rotates through targets), MULTI (all in range).
@@ -32,6 +33,13 @@ import kotlin.random.Random
  * Target Lock  : keep hitting the same target until it leaves range.
  * Raycast      : only attack what the (aim) ray actually hits.
  * Auto Critical: fake a falling state on the attack tick.
+ *
+ * New in v3:
+ * Weapon Only  : only attack while holding a sword / axe / mace / trident.
+ * FOV          : ignore targets outside a view cone (360 = all around).
+ * Switch Delay : minimum time between target changes in SWITCH mode.
+ * Aim Smoothing: LOCK mode turns toward the target in steps instead of snapping (1.0 = instant).
+ * Target Info  : shows name / health / distance of the current target in the action bar.
  */
 class KillauraModule : Module("killaura", ModuleCategory.Combat) {
 
@@ -73,6 +81,13 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
     // Fake a falling state on the attack tick so the hit counts as a critical
     private val autoCritical by boolValue("auto_critical", true)
 
+    // ---- v3 additions --------------------------------------------------------------------
+    private val weaponOnly by boolValue("weapon_only", false)
+    private val fovValue by floatValue("fov", 360f, 30f..360f)
+    private val switchDelayMs by intValue("switch_delay_ms", 150, 0..1000)
+    private val aimSmooth by floatValue("aim_smoothing", 1f, 0.1f..1f)
+    private val showTargetInfo by boolValue("target_info", false)
+
     // ---- extras (kept from the old version) ------------------------------------------------
     private val tpAuraEnabled by boolValue("tp_aura", false)
     private val teleportBehind by boolValue("tp_behind", false)
@@ -94,6 +109,9 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
     private var strafeAngle = 0f
     private var lockedTargetId = -1L
     private var switchIndex = 0
+    private var lastSwitchTime = 0L
+    private var lastInfoTime = 0L
+    private var infoShown = false
     private val hurtTimes = HashMap<Long, Long>()
 
     override val suffix: String?
@@ -102,6 +120,7 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
     override fun onDisabled() {
         super.onDisabled()
         reset()
+        clearTargetInfo()
     }
 
     override fun onDisconnect(reason: String) {
@@ -112,7 +131,14 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
         aimInit = false
         lockedTargetId = -1L
         switchIndex = 0
+        lastSwitchTime = 0L
         hurtTimes.clear()
+    }
+
+    private fun clearTargetInfo() {
+        infoShown = false
+        ActionBarManager.removeModule("killaura")
+        if (isSessionCreated) ActionBarManager.display(session)
     }
 
     // ---- packet handling -----------------------------------------------------------------
@@ -131,16 +157,25 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
         val now = System.currentTimeMillis()
         if (now - lastAttackTime < currentDelay) return
 
+        if (weaponOnly && !isHoldingWeapon()) {
+            aimInit = false
+            if (infoShown) clearTargetInfo()
+            return
+        }
+
         val targets = pickTargets(now)
         if (targets.isEmpty()) {
+            if (infoShown) clearTargetInfo()
             aimInit = false
             return
         }
 
+        if (showTargetInfo) updateTargetInfo(targets.first(), now)
+
         // Rotation used both for the ray test and (optionally) written into the packet.
         val aim = when (rotationMode) {
             RotationMode.NONE -> null
-            RotationMode.LOCK -> aimAngles(targets.first())
+            RotationMode.LOCK -> smoothAim(targets.first())
             RotationMode.APPROXIMATE -> approximateAim(targets.first())
         }
         if (aim != null) {
@@ -216,6 +251,66 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
         packet.delta?.let { packet.delta = Vector3f.from(it.x, -0.08f, it.z) }
     }
 
+    // ---- v3 helpers ----------------------------------------------------------------------
+
+    private fun isHoldingWeapon(): Boolean {
+        val id = session.localPlayer.inventory.hand.definition?.identifier()?.lowercase() ?: return false
+        return id.endsWith("_sword") ||
+                id.endsWith("_axe") ||
+                id == "minecraft:mace" ||
+                id == "minecraft:trident"
+    }
+
+    private fun inFov(entity: Entity, player: LocalPlayer): Boolean {
+        if (fovValue >= 360f) return true
+        val look = player.vec3Rotation // x = pitch, y = yaw
+        val wanted = aimAngles(entity)
+        val yawDiff = abs(wrapDegrees(wanted.second - look.y))
+        return yawDiff <= fovValue / 2f
+    }
+
+    /** LOCK aim, optionally smoothed. aim_smoothing = 1.0 snaps to the target. */
+    private fun smoothAim(entity: Entity): Pair<Float, Float> {
+        val full = aimAngles(entity)
+        if (aimSmooth >= 0.999f) {
+            aimPitch = full.first
+            aimYaw = full.second
+            aimInit = true
+            return full
+        }
+        val player = session.localPlayer
+        if (!aimInit) {
+            aimPitch = player.rotationPitch
+            aimYaw = player.rotationYaw
+            aimInit = true
+        }
+        aimYaw += wrapDegrees(full.second - aimYaw) * aimSmooth
+        aimPitch += (full.first - aimPitch) * aimSmooth
+        return aimPitch to aimYaw
+    }
+
+    private fun updateTargetInfo(target: Entity, now: Long) {
+        if (now - lastInfoTime < 250L) return
+        lastInfoTime = now
+
+        val name = when (target) {
+            is Player -> target.username
+            is EntityUnknown -> target.identifier.substringAfter(':')
+            else -> "entity"
+        }
+        val health = target.attributes["minecraft:health"]?.value
+        val dist = target.distance(session.localPlayer)
+
+        val text = buildString {
+            append("§c").append(name)
+            if (health != null) append(" §7| §f").append(String.format("%.1f", health)).append(" HP")
+            append(" §7| §f").append(String.format("%.1f", dist)).append("m")
+        }
+        infoShown = true
+        ActionBarManager.updateModule("killaura", text)
+        ActionBarManager.display(session)
+    }
+
     // ---- targeting -----------------------------------------------------------------------
 
     private fun pickTargets(now: Long): List<Entity> {
@@ -224,6 +319,7 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
             .asSequence()
             .filter { it.distance(player) <= rangeValue }
             .filter { it.isTarget() }
+            .filter { inFov(it, player) }
             .filter { !hurtCheck || !isHurtRecently(it, now) }
             .toList()
             .let { sortByPriority(it, player) }
@@ -241,8 +337,11 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
         val chosen: List<Entity> = when (auraType) {
             AuraType.NEAREST -> listOf(candidates.first())
             AuraType.SWITCH -> {
-                switchIndex = (switchIndex + 1) % candidates.size
-                listOf(candidates[switchIndex])
+                if (now - lastSwitchTime >= switchDelayMs) {
+                    switchIndex = (switchIndex + 1) % candidates.size
+                    lastSwitchTime = now
+                }
+                listOf(candidates[switchIndex % candidates.size])
             }
             AuraType.MULTI -> candidates.take(maxTargets)
         }
