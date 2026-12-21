@@ -39,6 +39,7 @@ import kotlin.random.Random
  * FOV          : ignore targets outside a view cone (360 = all around).
  * Switch Delay : minimum time between target changes in SWITCH mode.
  * Aim Smoothing: LOCK mode turns toward the target in steps instead of snapping (1.0 = instant).
+ * Direct Hit   : every attack is aimed at the centre of the target hitbox (always lands, no ray test).
  * Target Info  : shows name / health / distance of the current target in the action bar.
  */
 class KillauraModule : Module("killaura", ModuleCategory.Combat) {
@@ -87,6 +88,7 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
     private val switchDelayMs by intValue("switch_delay_ms", 150, 0..1000)
     private val aimSmooth by floatValue("aim_smoothing", 1f, 0.1f..1f)
     private val showTargetInfo by boolValue("target_info", false)
+    private val directHit by boolValue("direct_hit", false)
 
     // ---- extras (kept from the old version) ------------------------------------------------
     private val tpAuraEnabled by boolValue("tp_aura", false)
@@ -173,16 +175,17 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
         if (showTargetInfo) updateTargetInfo(targets.first(), now)
 
         // Rotation used both for the ray test and (optionally) written into the packet.
-        val aim = when (rotationMode) {
+        var aim = when (rotationMode) {
             RotationMode.NONE -> null
             RotationMode.LOCK -> smoothAim(targets.first())
             RotationMode.APPROXIMATE -> approximateAim(targets.first())
         }
+        if (directHit && aim == null) aim = aimAngles(targets.first())
         if (aim != null) {
             packet.rotation = Vector3f.from(aim.first, aim.second, aim.second)
         }
 
-        val hits = if (raycast) targets.filter { rayHits(it, aim) } else targets
+        val hits = if (raycast && !directHit) targets.filter { rayHits(it, aim) } else targets
         if (hits.isEmpty()) return
 
         if (autoCritical) applyCritical(packet)
@@ -228,7 +231,11 @@ class KillauraModule : Module("killaura", ModuleCategory.Combat) {
 
     private fun attackOnce(target: Entity) {
         val player = session.localPlayer
-        if (simulateNative) {
+        if (directHit) {
+            // Hit the middle of the hitbox (same chest-height point we aim at).
+            val centerY = if (target is Player) -0.6f else 0.8f
+            player.attack(target, swing, Vector3f.from(0f, centerY, 0f))
+        } else if (simulateNative) {
             // Vanilla clients hit somewhere inside the hitbox, never exactly (0,0,0).
             val click = Vector3f.from(
                 Random.nextFloat() * 0.4f - 0.2f,
