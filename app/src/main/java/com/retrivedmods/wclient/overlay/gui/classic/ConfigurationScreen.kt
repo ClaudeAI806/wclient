@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.retrivedmods.wclient.game.ModuleManager
+import com.retrivedmods.wclient.util.DebugLog
 import com.retrivedmods.wclient.ui.theme.GuiPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,6 +87,7 @@ fun ConfigurationScreen(
                 }
             }
         )
+        DebugLogToggle()
         ConfigurationLinks(
             onDiscord = {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://discord.gg/N2Gejr8Fbp")))
@@ -94,6 +96,48 @@ fun ConfigurationScreen(
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wclient.neocities.org/")))
             }
         )
+    }
+}
+
+@Composable
+private fun DebugLogToggle() {
+    val context = LocalContext.current
+    var logOn by remember { mutableStateOf(DebugLog.isEnabled(context)) }
+
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.elevatedCardElevation(0.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = CardBackgroundExpanded)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Debug log", color = TextPrimary, fontSize = 15.sp)
+                Text(
+                    "Saves Downloads/WClient-log.txt",
+                    color = TextTertiary,
+                    fontSize = 12.sp
+                )
+            }
+            Switch(
+                checked = logOn,
+                onCheckedChange = {
+                    logOn = it
+                    DebugLog.setEnabled(context, it)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = GuiPalette.OnPrimary,
+                    checkedTrackColor = GuiPalette.Primary,
+                    checkedBorderColor = Color.Transparent,
+                    uncheckedThumbColor = GuiPalette.TextMuted,
+                    uncheckedTrackColor = GuiPalette.Surface,
+                    uncheckedBorderColor = GuiPalette.TextMuted
+                )
+            )
+        }
     }
 }
 
