@@ -1,6 +1,11 @@
 package com.retrivedmods.wclient.overlay.gui.classic
 
+import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.painterResource
+import com.retrivedmods.wclient.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -17,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.retrivedmods.wclient.game.ModuleManager
+import com.retrivedmods.wclient.ui.theme.GuiPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -25,11 +31,11 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 
-private val CardBackgroundExpanded = Color(0xFF1A1212)
-private val AccentPrimary = Color(0xFFE63946)
-private val TextPrimary = Color(0xFFE8E8E8)
-private val TextTertiary = Color(0xFF888888)
-private val ButtonBackground = Color(0xFF251A1A)
+private val CardBackgroundExpanded = Color(0xFFF8E6E4)
+private val AccentPrimary = GuiPalette.Primary
+private val TextPrimary = GuiPalette.TextStrong
+private val TextTertiary = GuiPalette.TextMuted
+private val ButtonBackground = GuiPalette.Rail
 
 @Composable
 fun ConfigurationScreen(
@@ -56,7 +62,9 @@ fun ConfigurationScreen(
     }
 
     Column(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         ConfigurationHeader()
@@ -78,6 +86,30 @@ fun ConfigurationScreen(
                 }
             }
         )
+        ConfigurationLinks(
+            onDiscord = {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://discord.gg/N2Gejr8Fbp")))
+            },
+            onWebsite = {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wclient.neocities.org/")))
+            }
+        )
+    }
+}
+
+@Composable
+private fun ConfigurationLinks(onDiscord: () -> Unit, onWebsite: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton(onClick = onDiscord) {
+            Icon(painterResource(R.drawable.ic_discord), null, Modifier.size(18.dp), tint = AccentPrimary)
+            Spacer(Modifier.width(8.dp))
+            Text("Discord", color = AccentPrimary)
+        }
+        TextButton(onClick = onWebsite) {
+            Icon(painterResource(R.drawable.ic_web), null, Modifier.size(18.dp), tint = AccentPrimary)
+            Spacer(Modifier.width(8.dp))
+            Text("Website", color = AccentPrimary)
+        }
     }
 }
 
