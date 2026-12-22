@@ -74,6 +74,7 @@ object CodecRegistry {
         registerCodec(944, "1.26.10", "org.cloudburstmc.protocol.bedrock.codec.v944.Bedrock_v944")
         registerCodec(975, "1.26.20", "org.cloudburstmc.protocol.bedrock.codec.v975.Bedrock_v975")
         registerCodec(1001, "1.26.30", "org.cloudburstmc.protocol.bedrock.codec.v1001.Bedrock_v1001")
+        registerCodec(2168, "1.26.40", "org.cloudburstmc.protocol.bedrock.codec.v2168.Bedrock_v2168")
 
 
         sortedProtocolVersions.sortDescending()
@@ -110,6 +111,26 @@ object CodecRegistry {
             ?: sortedProtocolVersions.last()
 
         return codecMap[closestVersion]!!
+    }
+
+    /**
+     * 26.40 and its hotfixes (26.41 - 26.44) share protocol 2168, but 26.44 changed the SetScore
+     * packet. The protocol number cannot tell them apart, so the game version from the login
+     * packet decides. Returns null when the registered codec is already the right one.
+     */
+    fun getCodecForGameVersion(protocolVersion: Int, gameVersion: String?): BedrockCodec? {
+        if (protocolVersion != 2168 || gameVersion == null) return null
+        val patch = gameVersion.removePrefix("v").split('.').getOrNull(2)?.toIntOrNull() ?: return null
+        if (patch < 41) return null
+        return try {
+            val clazz = Class.forName("org.cloudburstmc.protocol.bedrock.codec.v2168.Bedrock_v2168_hotfix4")
+            val field = clazz.getDeclaredField("CODEC")
+            field.isAccessible = true
+            field.get(null) as BedrockCodec
+        } catch (e: Exception) {
+            println("Hotfix codec for $gameVersion not available: ${e.message}")
+            null
+        }
     }
 
     fun getLatestCodec(): BedrockCodec {

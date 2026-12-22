@@ -3,6 +3,7 @@ package com.retrivedmods.wrelay.codec
 object VersionDetector {
 
     private val versionRanges = mapOf(
+        2168 to listOf("1.26.40", "1.26.41", "1.26.42", "1.26.43", "1.26.44"),
         1001 to listOf("1.26.30", "1.26.31", "1.26.32", "1.26.33"),
         975 to listOf("1.26.20", "1.26.21", "1.26.22"),
         944 to listOf("1.26.10", "1.26.11", "1.26.12"),

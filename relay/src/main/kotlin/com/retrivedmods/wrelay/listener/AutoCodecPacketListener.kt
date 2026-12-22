@@ -60,6 +60,13 @@ class AutoCodecPacketListener(
 
     }
 
+    /** The client data JWT carries "GameVersion": "1.26.44" in its payload. */
+    private fun readGameVersion(clientJwt: String?): String? {
+        val payload = clientJwt?.split('.')?.getOrNull(1) ?: return null
+        val json = String(java.util.Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)
+        return Regex("\"GameVersion\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1)
+    }
+
     private fun patchCodecIfNeeded(codec: BedrockCodec): BedrockCodec {
         return if (patchCodec && codec.protocolVersion in 730..PATCH_MAX_PROTOCOL) {
             codec.toBuilder()
@@ -72,6 +79,20 @@ class AutoCodecPacketListener(
     }
 
     override fun beforeClientBound(packet: BedrockPacket): Boolean {
+        if (packet is LoginPacket) {
+            try {
+                val current = wRelaySession.server.codec
+                val gameVersion = readGameVersion(packet.clientJwt)
+                val better = CodecRegistry.getCodecForGameVersion(current.protocolVersion, gameVersion)
+                if (better != null && better.minecraftVersion != current.minecraftVersion) {
+                    println("Game version $gameVersion: switching codec ${current.minecraftVersion} -> ${better.minecraftVersion}")
+                    wRelaySession.server.codec = better
+                }
+            } catch (e: Exception) {
+                println("Could not read the client game version: ${e.message}")
+            }
+            return false
+        }
         if (packet is RequestNetworkSettingsPacket) {
             try {
                 val protocolVersion = packet.protocolVersion
