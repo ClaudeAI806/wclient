@@ -101,6 +101,7 @@ public abstract class BedrockPacketCodec extends MessageToMessageCodec<ByteBuf, 
         private static List<BedrockCodec> build() {
             List<BedrockCodec> list = new ArrayList<>();
             try {
+                list.add(org.cloudburstmc.protocol.bedrock.codec.v1001.Bedrock_v1001.CODEC);
                 list.add(org.cloudburstmc.protocol.bedrock.codec.v975.Bedrock_v975.CODEC);
                 list.add(org.cloudburstmc.protocol.bedrock.codec.v944.Bedrock_v944.CODEC);
                 list.add(org.cloudburstmc.protocol.bedrock.codec.v924.Bedrock_v924.CODEC);
@@ -113,6 +114,39 @@ public abstract class BedrockPacketCodec extends MessageToMessageCodec<ByteBuf, 
     }
 
     private BedrockPacket recover(ByteBuf msg, int bodyStart, int packetId, Throwable failure) {
+        // Where the reader stopped when the codec gave up (relative to the start of the body).
+        final int failedAt = msg.readerIndex() - bodyStart;
+        final int bodyLength = msg.writerIndex() - bodyStart;
+        String detail = null;
+        if (REPORTED_FAILURES.add(-packetId - 1)) {
+            StringBuilder sb = new StringBuilder();
+            Throwable cause = failure;
+            int depth = 0;
+            while (cause != null && depth < 8) {
+                String message = String.valueOf(cause.getMessage()).split("\\n")[0];
+                if (message.length() > 160) {
+                    message = message.substring(0, 160) + "...";
+                }
+                sb.append("\n  cause[").append(depth).append("]: ").append(cause.getClass().getName())
+                        .append(": ").append(message);
+                StackTraceElement[] trace = cause.getStackTrace();
+                for (int i = 0; i < Math.min(5, trace.length); i++) {
+                    sb.append("\n      at ").append(trace[i]);
+                }
+                cause = cause.getCause() == cause ? null : cause.getCause();
+                depth++;
+            }
+            int from = Math.max(0, failedAt - 24);
+            int len = Math.min(64, bodyLength - from);
+            sb.append("\n  reader stopped at byte ").append(failedAt).append(" of ").append(bodyLength);
+            if (len > 0) {
+                sb.append("\n  bytes around that position: ").append(ByteBufUtil.hexDump(msg, bodyStart + from, len));
+            }
+            detail = sb.toString();
+        }
+        if (detail != null) {
+            System.out.println("Packet " + packetId + " decode failure details:" + detail);
+        }
         // 1) Some servers (and version translators) still send the layout of an older version.
         //    Decode with that layout; the packet is then re-encoded with the layout this client expects.
         try {
