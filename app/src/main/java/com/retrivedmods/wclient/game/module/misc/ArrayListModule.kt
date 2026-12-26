@@ -1,5 +1,6 @@
 package com.retrivedmods.wclient.game.module.misc
 
+import com.retrivedmods.wclient.game.InterceptablePacket
 import com.retrivedmods.wclient.game.Module
 import com.retrivedmods.wclient.game.ModuleCategory
 import com.retrivedmods.wclient.game.ModuleManager
@@ -211,6 +212,8 @@ class ArrayListModule : Module("arraylist", ModuleCategory.Misc) {
             }
         }
     }
+
+    override fun beforePacketBound(interceptablePacket: InterceptablePacket) {}
 
     enum class Position {
         TOP_RIGHT,
