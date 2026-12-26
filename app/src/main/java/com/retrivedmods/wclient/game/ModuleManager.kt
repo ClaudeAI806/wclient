@@ -14,6 +14,7 @@ import com.retrivedmods.wclient.game.module.combat.AimbotModule
 import com.retrivedmods.wclient.game.module.combat.AntiBotModule
 import com.retrivedmods.wclient.game.module.combat.HitboxModule
 import com.retrivedmods.wclient.game.module.combat.KillauraModule
+import com.retrivedmods.wclient.game.module.combat.AutoCritsModule
 import com.retrivedmods.wclient.game.module.combat.TriggerBotModule
 import com.retrivedmods.wclient.game.module.combat.VelocityModule
 import com.retrivedmods.wclient.game.module.combat.WAuraModule
@@ -116,6 +117,7 @@ object ModuleManager {
             add(HitAndRunModule())
             add(HitboxModule())
             add(CrystalSmashModule())
+            add(AutoCritsModule())
             add(TriggerBotModule())
 
             // Motion
