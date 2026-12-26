@@ -88,7 +88,7 @@ class AutoCritsModule : Module("auto_crits", ModuleCategory.Combat) {
                 position = Vector3f.from(basePos.x, basePos.y + offsetY, basePos.z)
                 rotation = rot
                 mode = MovePlayerPacket.Mode.NORMAL
-                onGround = false
+                setOnGround(false)
                 tick = player.tickExists
             }
             session.serverBound(movePacket)
