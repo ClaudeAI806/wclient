@@ -1,13 +1,10 @@
 package com.retrivedmods.wclient.overlay.hud
 
 import android.view.Gravity
-import com.retrivedmods.wclient.overlay.OverlayWindow
-import com.retrivedmods.wclient.overlay.OverlayManager
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -15,24 +12,22 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,13 +41,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -60,11 +54,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.retrivedmods.wclient.R
 import com.retrivedmods.wclient.game.module.misc.ArrayListModule
+import com.retrivedmods.wclient.overlay.OverlayManager
+import com.retrivedmods.wclient.overlay.OverlayWindow
 import com.retrivedmods.wclient.ui.theme.WColors
 import com.retrivedmods.wclient.util.translatedSelf
 import kotlinx.coroutines.delay
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.sin
 
 class ArrayListOverlay : OverlayWindow() {
@@ -73,47 +68,57 @@ class ArrayListOverlay : OverlayWindow() {
         super.layoutParams.apply {
             flags =
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
 
             width = WindowManager.LayoutParams.WRAP_CONTENT
             height = WindowManager.LayoutParams.WRAP_CONTENT
             gravity = Gravity.TOP or Gravity.END
-            x = 20
-            y = 20
+            x = 16
+            y = 16
         }
     }
 
     override val layoutParams: WindowManager.LayoutParams
         get() = _layoutParams
 
+    private var position by mutableStateOf(ArrayListModule.Position.TOP_RIGHT)
     private var modules by mutableStateOf(listOf<ModuleInfo>())
     private var sortMode by mutableStateOf(ArrayListModule.SortMode.LENGTH)
-    private var animationSpeed by mutableStateOf(300)
+    private var animationSpeed by mutableStateOf(250)
     private var showBackground by mutableStateOf(true)
+    private var backgroundAlpha by mutableStateOf(0.55f)
     private var showBorder by mutableStateOf(true)
-    private var borderStyle by mutableStateOf(ArrayListModule.BorderStyle.LEFT)
-    private var colorMode by mutableStateOf(ArrayListModule.ColorMode.RAINBOW)
+    private var borderStyle by mutableStateOf(ArrayListModule.BorderStyle.RIGHT)
+    private var borderWidth by mutableStateOf(2)
+    private var colorMode by mutableStateOf(ArrayListModule.ColorMode.ASTOLFO)
     private var rainbowSpeed by mutableStateOf(1.0f)
-    private var fontSize by mutableStateOf(14)
-    private var spacing by mutableStateOf(2)
+    private var fontSize by mutableStateOf(13)
+    private var spacing by mutableStateOf(1)
+    private var cornerRadius by mutableStateOf(3)
+    private var paddingX by mutableStateOf(8)
+    private var paddingY by mutableStateOf(3)
+    private var lowercase by mutableStateOf(false)
+    private var showCategory by mutableStateOf(false)
     private var fadeAnimation by mutableStateOf(true)
     private var slideAnimation by mutableStateOf(true)
     private var fontStyle by mutableStateOf(ArrayListModule.FontStyle.NORMAL)
     private var gradientIntensity by mutableStateOf(1.0f)
-    private var glowEffect by mutableStateOf(false)
-    private var smoothGradient by mutableStateOf(true)
-    private var showSuffix by mutableStateOf(true)
-    private var listStyle by mutableStateOf(ArrayListModule.ListStyle.PC)
+    private var glowEffect by mutableStateOf(true)
+    private var textShadow by mutableStateOf(true)
+    private var smoothGradient by mutableStateOf(false)
 
     data class ModuleInfo(
         val name: String,
         val category: String,
         val isEnabled: Boolean,
-        val priority: Int,
-        val suffix: String? = null
+        val priority: Int
+    )
+
+    private data class AnimatedEntry(
+        val info: ModuleInfo,
+        val visible: Boolean
     )
 
     companion object {
@@ -124,14 +129,14 @@ class ArrayListOverlay : OverlayWindow() {
             if (shouldShowOverlay) {
                 try {
                     OverlayManager.showOverlayWindow(overlayInstance)
-                } catch (e: Exception) {}
+                } catch (_: Exception) {}
             }
         }
 
         fun dismissOverlay() {
             try {
                 OverlayManager.dismissOverlayWindow(overlayInstance)
-            } catch (e: Exception) {}
+            } catch (_: Exception) {}
         }
 
         fun setOverlayEnabled(enabled: Boolean) {
@@ -140,6 +145,22 @@ class ArrayListOverlay : OverlayWindow() {
         }
 
         fun isOverlayEnabled(): Boolean = shouldShowOverlay
+
+        fun setPosition(pos: ArrayListModule.Position) {
+            val changed = overlayInstance.position != pos
+            overlayInstance.position = pos
+            val targetGravity = when (pos) {
+                ArrayListModule.Position.TOP_RIGHT -> Gravity.TOP or Gravity.END
+                ArrayListModule.Position.TOP_LEFT -> Gravity.TOP or Gravity.START
+            }
+            overlayInstance._layoutParams.gravity = targetGravity
+            if (changed && shouldShowOverlay) {
+                try {
+                    OverlayManager.dismissOverlayWindow(overlayInstance)
+                    OverlayManager.showOverlayWindow(overlayInstance)
+                } catch (_: Exception) {}
+            }
+        }
 
         fun setModules(moduleList: List<ModuleInfo>) {
             overlayInstance.modules = moduleList
@@ -157,6 +178,10 @@ class ArrayListOverlay : OverlayWindow() {
             overlayInstance.showBackground = show
         }
 
+        fun setBackgroundAlpha(alpha: Float) {
+            overlayInstance.backgroundAlpha = alpha.coerceIn(0f, 1f)
+        }
+
         fun setShowBorder(show: Boolean) {
             overlayInstance.showBorder = show
         }
@@ -165,12 +190,16 @@ class ArrayListOverlay : OverlayWindow() {
             overlayInstance.borderStyle = style
         }
 
+        fun setBorderWidth(width: Int) {
+            overlayInstance.borderWidth = width.coerceIn(1, 5)
+        }
+
         fun setColorMode(mode: ArrayListModule.ColorMode) {
             overlayInstance.colorMode = mode
         }
 
         fun setRainbowSpeed(speed: Float) {
-            overlayInstance.rainbowSpeed = speed
+            overlayInstance.rainbowSpeed = speed.coerceAtLeast(0.1f)
         }
 
         fun setFontSize(size: Int) {
@@ -179,6 +208,26 @@ class ArrayListOverlay : OverlayWindow() {
 
         fun setSpacing(space: Int) {
             overlayInstance.spacing = space
+        }
+
+        fun setCornerRadius(radius: Int) {
+            overlayInstance.cornerRadius = radius.coerceIn(0, 12)
+        }
+
+        fun setPaddingX(px: Int) {
+            overlayInstance.paddingX = px.coerceIn(2, 20)
+        }
+
+        fun setPaddingY(py: Int) {
+            overlayInstance.paddingY = py.coerceIn(1, 12)
+        }
+
+        fun setLowercase(lower: Boolean) {
+            overlayInstance.lowercase = lower
+        }
+
+        fun setShowCategory(show: Boolean) {
+            overlayInstance.showCategory = show
         }
 
         fun setFadeAnimation(fade: Boolean) {
@@ -201,91 +250,99 @@ class ArrayListOverlay : OverlayWindow() {
             overlayInstance.glowEffect = glow
         }
 
+        fun setTextShadow(shadow: Boolean) {
+            overlayInstance.textShadow = shadow
+        }
+
         fun setSmoothGradient(smooth: Boolean) {
             overlayInstance.smoothGradient = smooth
         }
-
-        fun setShowSuffix(show: Boolean) {
-            overlayInstance.showSuffix = show
-        }
-
-        fun setListStyle(style: ArrayListModule.ListStyle) {
-            overlayInstance.listStyle = style
-        }
-    }
-
-    private data class DisplayItem(val info: ModuleInfo, val visible: Boolean)
-
-    private var displayed by mutableStateOf(listOf<DisplayItem>())
-
-    private fun enterAnim(): EnterTransition {
-        val spec = tween<Float>(animationSpeed, easing = FastOutSlowInEasing)
-        var t: EnterTransition = expandVertically(tween(animationSpeed, easing = FastOutSlowInEasing))
-        if (fadeAnimation) t += fadeIn(spec)
-        if (slideAnimation) t += slideInHorizontally(tween(animationSpeed, easing = FastOutSlowInEasing)) { it }
-        return t
-    }
-
-    private fun exitAnim(): ExitTransition {
-        val spec = tween<Float>(animationSpeed, easing = FastOutSlowInEasing)
-        var t: ExitTransition = shrinkVertically(tween(animationSpeed, easing = FastOutSlowInEasing))
-        if (fadeAnimation) t += fadeOut(spec)
-        if (slideAnimation) t += slideOutHorizontally(tween(animationSpeed, easing = FastOutSlowInEasing)) { it }
-        return t
     }
 
     @Composable
     override fun Content() {
         if (!isOverlayEnabled()) return
 
-        val infiniteTransition = rememberInfiniteTransition(label = "rainbow")
-        val rainbowOffset by infiniteTransition.animateFloat(
+        val cycleDuration = (3000f / rainbowSpeed.coerceAtLeast(0.1f)).toInt().coerceIn(250, 30000)
+        val infiniteTransition = rememberInfiniteTransition(label = "arraylist_color")
+        val colorOffset by infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = (3000 / rainbowSpeed).toInt().coerceAtLeast(300),
-                    easing = LinearEasing
-                ),
+                animation = tween(durationMillis = cycleDuration, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "offset"
         )
 
-        // Keep removed modules around until their exit animation has finished.
-        LaunchedEffect(modules) {
-            val names = modules.map { it.name }.toSet()
-            val leaving = displayed.filter { it.info.name !in names }.map { it.copy(visible = false) }
-            displayed = modules.map { DisplayItem(it, true) } + leaving
-            if (leaving.isNotEmpty()) {
-                delay(animationSpeed + 60L)
-                displayed = displayed.filter { it.visible }
+        var entries by remember { mutableStateOf(listOf<AnimatedEntry>()) }
+
+        LaunchedEffect(modules, sortMode, lowercase, showCategory) {
+            val activeMap = modules.associateBy { it.name }
+
+            val updatedActive = modules.map { info ->
+                AnimatedEntry(info = info, visible = true)
+            }
+            val exiting = entries
+                .filter { it.info.name !in activeMap }
+                .map { it.copy(visible = false) }
+
+            val combined = sortEntries(updatedActive + exiting)
+            entries = combined
+
+            if (exiting.isNotEmpty()) {
+                delay(animationSpeed.toLong() + 80L)
+                entries = entries.filter { it.visible }
             }
         }
 
-        val sortedModules = when (sortMode) {
-            ArrayListModule.SortMode.LENGTH -> displayed.sortedByDescending { it.info.name.translatedSelf.length }
-            ArrayListModule.SortMode.ALPHABETICAL -> displayed.sortedBy { it.info.name.translatedSelf }
-            ArrayListModule.SortMode.CATEGORY -> displayed.sortedBy { it.info.category }
-            ArrayListModule.SortMode.CUSTOM -> displayed.sortedByDescending { it.info.priority }
-        }
+        val isRight = position == ArrayListModule.Position.TOP_RIGHT
+        val slideOffset: (Int) -> Int = { fullWidth -> if (isRight) fullWidth else -fullWidth }
+        val duration = animationSpeed.coerceIn(50, 1500)
 
-        Column(horizontalAlignment = Alignment.End) {
-            sortedModules.forEachIndexed { index, item ->
-                key(item.info.name) {
-                    val state = remember { MutableTransitionState(false) }
-                    state.targetState = item.visible
+        val enterTransition: EnterTransition =
+            expandVertically(
+                animationSpec = tween(duration, easing = FastOutSlowInEasing),
+                expandFrom = Alignment.Top
+            ) +
+                    (if (fadeAnimation) fadeIn(tween(duration, easing = FastOutSlowInEasing)) else EnterTransition.None) +
+                    (if (slideAnimation) slideInHorizontally(
+                        animationSpec = tween(duration, easing = FastOutSlowInEasing),
+                        initialOffsetX = slideOffset
+                    ) else EnterTransition.None)
+
+        val exitTransition: ExitTransition =
+            shrinkVertically(
+                animationSpec = tween(duration, easing = FastOutSlowInEasing),
+                shrinkTowards = Alignment.Top
+            ) +
+                    (if (fadeAnimation) fadeOut(tween(duration, easing = FastOutSlowInEasing)) else ExitTransition.None) +
+                    (if (slideAnimation) slideOutHorizontally(
+                        animationSpec = tween(duration, easing = FastOutSlowInEasing),
+                        targetOffsetX = slideOffset
+                    ) else ExitTransition.None)
+
+        val visibleCount = entries.count { it.visible }.coerceAtLeast(1)
+
+        Column(
+            horizontalAlignment = if (isRight) Alignment.End else Alignment.Start
+        ) {
+            var visibleIndex = 0
+            entries.forEach { entry ->
+                val currentIndex = if (entry.visible) visibleIndex++ else visibleIndex
+                key(entry.info.name) {
                     AnimatedVisibility(
-                        visibleState = state,
-                        enter = enterAnim(),
-                        exit = exitAnim()
+                        visible = entry.visible,
+                        enter = enterTransition,
+                        exit = exitTransition
                     ) {
                         ModuleItem(
-                            module = item.info,
-                            index = index,
-                            rainbowOffset = rainbowOffset,
-                            totalModules = sortedModules.size,
-                            isLast = index == sortedModules.size - 1
+                            module = entry.info,
+                            index = currentIndex,
+                            colorOffset = colorOffset,
+                            totalModules = visibleCount,
+                            isLast = currentIndex == visibleCount - 1,
+                            isRight = isRight
                         )
                     }
                 }
@@ -293,38 +350,36 @@ class ArrayListOverlay : OverlayWindow() {
         }
     }
 
-    /** Flat PC-client style row: dark translucent background, coloured text, bar on the right edge. */
-    @Composable
-    private fun PcModuleItem(module: ModuleInfo, color: Color) {
-        Row(
-            modifier = Modifier
-                .height(IntrinsicSize.Min)
-                .background(Color(0xB30A0A10)),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = buildAnnotatedString {
-                    append(module.name.translatedSelf)
-                    val extra = module.suffix
-                    if (showSuffix && !extra.isNullOrBlank()) {
-                        withStyle(SpanStyle(color = Color(0xFFB4B4C4), fontSize = (fontSize - 2).coerceAtLeast(6).sp)) {
-                            append("  $extra")
-                        }
-                    }
-                },
-                color = color,
-                fontSize = fontSize.sp,
-                fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.SansSerif,
-                style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(1f, 1f), 2f)),
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .fillMaxHeight()
-                    .background(color)
-            )
+    private fun formatDisplayText(info: ModuleInfo): String {
+        val base = info.name.translatedSelf
+        val text = if (lowercase) base.lowercase() else base
+        return if (showCategory) "$text ${info.category}" else text
+    }
+
+    private fun sortEntries(list: List<AnimatedEntry>): List<AnimatedEntry> {
+        return when (sortMode) {
+            ArrayListModule.SortMode.LENGTH ->
+                list.sortedByDescending { formatDisplayText(it.info).length }
+            ArrayListModule.SortMode.ALPHABETICAL ->
+                list.sortedBy { formatDisplayText(it.info).lowercase() }
+            ArrayListModule.SortMode.CATEGORY ->
+                list.sortedWith(compareBy({ it.info.category }, { formatDisplayText(it.info).lowercase() }))
+            ArrayListModule.SortMode.CUSTOM ->
+                list.sortedWith(compareByDescending<AnimatedEntry> { it.info.priority }.thenByDescending { formatDisplayText(it.info).length })
+        }
+    }
+
+    private fun buildItemShape(isRight: Boolean): Shape {
+        val r = cornerRadius.dp
+        if (!showBorder || borderStyle == ArrayListModule.BorderStyle.NONE || borderStyle == ArrayListModule.BorderStyle.FULL) {
+            return RoundedCornerShape(r)
+        }
+        return when (borderStyle) {
+            ArrayListModule.BorderStyle.RIGHT -> RoundedCornerShape(topStart = r, bottomStart = r)
+            ArrayListModule.BorderStyle.LEFT -> RoundedCornerShape(topEnd = r, bottomEnd = r)
+            ArrayListModule.BorderStyle.TOP -> RoundedCornerShape(bottomStart = r, bottomEnd = r)
+            ArrayListModule.BorderStyle.BOTTOM -> RoundedCornerShape(topStart = r, topEnd = r)
+            else -> if (isRight) RoundedCornerShape(topStart = r, bottomStart = r) else RoundedCornerShape(topEnd = r, bottomEnd = r)
         }
     }
 
@@ -332,209 +387,238 @@ class ArrayListOverlay : OverlayWindow() {
     private fun ModuleItem(
         module: ModuleInfo,
         index: Int,
-        rainbowOffset: Float,
+        colorOffset: Float,
         totalModules: Int,
-        isLast: Boolean
+        isLast: Boolean,
+        isRight: Boolean
     ) {
-        val moduleColor = getModuleColor(index, rainbowOffset, totalModules, module.category)
-        if (listStyle == ArrayListModule.ListStyle.PC) {
-            PcModuleItem(module, moduleColor)
-            return
-        }
-        val borderWidth = if (showBorder) 2.dp else 0.dp
+        val moduleColor = getModuleColor(index, colorOffset, totalModules, module.category)
+        val nextColor = getModuleColor(index + 1, colorOffset, totalModules, module.category)
+        val shape = buildItemShape(isRight)
+        val borderPxWidth = if (showBorder && borderStyle != ArrayListModule.BorderStyle.NONE) borderWidth.dp else 0.dp
 
-        val fontFamily = when (fontStyle) {
-            ArrayListModule.FontStyle.MINECRAFT -> try {
+        val minecraftFont = remember {
+            try {
                 FontFamily(Font(R.font.minecraft))
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 FontFamily.Monospace
             }
-            ArrayListModule.FontStyle.NORMAL -> FontFamily.Default
+        }
+        val fontFamily = when (fontStyle) {
+            ArrayListModule.FontStyle.MINECRAFT -> minecraftFont
+            ArrayListModule.FontStyle.NORMAL -> FontFamily.SansSerif
         }
 
-        val textShadow = if (glowEffect) {
-            Shadow(
-                color = moduleColor.copy(alpha = 0.8f),
-                offset = Offset(0f, 0f),
-                blurRadius = 8f
+        val shadow = when {
+            glowEffect -> Shadow(
+                color = moduleColor.copy(alpha = 0.7f),
+                offset = Offset.Zero,
+                blurRadius = 10f
             )
-        } else {
-            Shadow(
-                color = Color.Black.copy(alpha = 0.5f),
-                offset = Offset(2f, 2f),
-                blurRadius = 4f
+            textShadow -> Shadow(
+                color = Color.Black.copy(alpha = 0.75f),
+                offset = Offset(1.5f, 1.5f),
+                blurRadius = 2f
             )
+            else -> Shadow.None
         }
+
+        val displayName = module.name.translatedSelf.let { if (lowercase) it.lowercase() else it }
+        val categoryTag = if (lowercase) module.category.lowercase() else module.category
 
         Box(
             modifier = Modifier
                 .padding(bottom = if (!isLast) spacing.dp else 0.dp)
-                .let { modifier ->
-                    if (smoothGradient && colorMode == ArrayListModule.ColorMode.SMOOTH_GRADIENT) {
-                        val gradientColors = getSmoothGradientColors(index, rainbowOffset, totalModules)
-                        modifier.background(
-                            brush = Brush.horizontalGradient(gradientColors),
-                            shape = RoundedCornerShape(4.dp)
+                .clip(shape)
+                .let { mod ->
+                    if (!showBackground) {
+                        mod
+                    } else if (smoothGradient) {
+                        val tintColors = listOf(
+                            moduleColor.copy(alpha = (backgroundAlpha * 0.55f).coerceIn(0f, 1f)),
+                            WColors.Surface.copy(alpha = backgroundAlpha)
                         )
-                    } else if (showBackground) {
-                        modifier
-                            .background(
-                                WColors.Surface.copy(alpha = 0.7f),
-                                RoundedCornerShape(4.dp)
-                            )
-                    } else modifier
-                }
-                .clip(RoundedCornerShape(4.dp))
-                .let { modifier ->
-                    when (borderStyle) {
-                        ArrayListModule.BorderStyle.LEFT -> {
-                            if (smoothGradient && colorMode == ArrayListModule.ColorMode.SMOOTH_GRADIENT) {
-                                val gradientColors = getSmoothGradientColors(index, rainbowOffset, totalModules)
-                                modifier.drawBehind {
-                                    drawRect(
-                                        brush = Brush.verticalGradient(gradientColors),
-                                        size = size.copy(width = borderWidth.toPx())
-                                    )
-                                }
-                            } else {
-                                modifier.border(
-                                    width = borderWidth,
-                                    color = moduleColor,
-                                    shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)
-                                )
-                            }
-                        }
-                        ArrayListModule.BorderStyle.RIGHT -> {
-                            if (smoothGradient && colorMode == ArrayListModule.ColorMode.SMOOTH_GRADIENT) {
-                                val gradientColors = getSmoothGradientColors(index, rainbowOffset, totalModules)
-                                modifier.drawBehind {
-                                    drawRect(
-                                        brush = Brush.verticalGradient(gradientColors),
-                                        topLeft = Offset(size.width - borderWidth.toPx(), 0f),
-                                        size = size.copy(width = borderWidth.toPx())
-                                    )
-                                }
-                            } else {
-                                modifier.border(
-                                    width = borderWidth,
-                                    color = moduleColor,
-                                    shape = RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
-                                )
-                            }
-                        }
-                        ArrayListModule.BorderStyle.FULL -> {
-                            if (smoothGradient && colorMode == ArrayListModule.ColorMode.SMOOTH_GRADIENT) {
-                                val gradientColors = getSmoothGradientColors(index, rainbowOffset, totalModules)
-                                modifier.border(
-                                    width = borderWidth,
-                                    brush = Brush.sweepGradient(gradientColors),
-                                    shape = RoundedCornerShape(4.dp)
-                                )
-                            } else {
-                                modifier.border(
-                                    width = borderWidth,
-                                    color = moduleColor,
-                                    shape = RoundedCornerShape(4.dp)
-                                )
-                            }
-                        }
-                        else -> modifier
+                        mod.background(
+                            brush = if (isRight) Brush.horizontalGradient(tintColors.reversed())
+                            else Brush.horizontalGradient(tintColors),
+                            shape = shape
+                        )
+                    } else {
+                        mod.background(
+                            color = Color(0xFF0E0C12).copy(alpha = backgroundAlpha),
+                            shape = shape
+                        )
                     }
                 }
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .let { mod ->
+                    if (!showBorder || borderStyle == ArrayListModule.BorderStyle.NONE) {
+                        mod
+                    } else if (borderStyle == ArrayListModule.BorderStyle.FULL) {
+                        mod.border(
+                            width = borderPxWidth,
+                            brush = Brush.linearGradient(listOf(moduleColor, nextColor)),
+                            shape = shape
+                        )
+                    } else {
+                        mod.drawBehind {
+                            val stroke = borderPxWidth.toPx()
+                            val brush = Brush.verticalGradient(listOf(moduleColor, nextColor))
+                            when (borderStyle) {
+                                ArrayListModule.BorderStyle.LEFT -> drawRect(
+                                    brush = brush,
+                                    topLeft = Offset.Zero,
+                                    size = Size(stroke, size.height)
+                                )
+                                ArrayListModule.BorderStyle.RIGHT -> drawRect(
+                                    brush = brush,
+                                    topLeft = Offset(size.width - stroke, 0f),
+                                    size = Size(stroke, size.height)
+                                )
+                                ArrayListModule.BorderStyle.TOP -> drawRect(
+                                    brush = Brush.horizontalGradient(listOf(moduleColor, nextColor)),
+                                    topLeft = Offset.Zero,
+                                    size = Size(size.width, stroke)
+                                )
+                                ArrayListModule.BorderStyle.BOTTOM -> drawRect(
+                                    brush = Brush.horizontalGradient(listOf(moduleColor, nextColor)),
+                                    topLeft = Offset(0f, size.height - stroke),
+                                    size = Size(size.width, stroke)
+                                )
+                                else -> {}
+                            }
+                        }
+                    }
+                }
+                .padding(horizontal = paddingX.dp, vertical = paddingY.dp)
         ) {
-            Text(
-                text = buildAnnotatedString {
-                    append(module.name.translatedSelf)
-                    val extra = module.suffix
-                    if (showSuffix && !extra.isNullOrBlank()) {
-                        withStyle(SpanStyle(color = Color.White.copy(alpha = 0.6f), fontSize = (fontSize - 2).coerceAtLeast(6).sp)) {
-                            append("  $extra")
-                        }
-                    }
-                },
-                color = if (smoothGradient && colorMode == ArrayListModule.ColorMode.SMOOTH_GRADIENT) Color.White else moduleColor,
-                fontSize = fontSize.sp,
-                fontWeight = FontWeight.Medium,
-                fontFamily = fontFamily,
-                style = TextStyle(shadow = textShadow)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (showCategory && !isRight) {
+                    Text(
+                        text = categoryTag,
+                        color = Color(0xFFB0B7C3),
+                        fontSize = (fontSize - 2).coerceAtLeast(7).sp,
+                        fontWeight = FontWeight.Normal,
+                        fontFamily = fontFamily
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                }
+
+                Text(
+                    text = displayName,
+                    color = moduleColor,
+                    fontSize = fontSize.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = fontFamily,
+                    style = TextStyle(shadow = shadow)
+                )
+
+                if (showCategory && isRight) {
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = categoryTag,
+                        color = Color(0xFFB0B7C3),
+                        fontSize = (fontSize - 2).coerceAtLeast(7).sp,
+                        fontWeight = FontWeight.Normal,
+                        fontFamily = fontFamily
+                    )
+                }
+            }
         }
     }
 
-    private fun getSmoothGradientColors(index: Int, offset: Float, totalModules: Int): List<Color> {
-        val baseColors = listOf(
-            Color(0xFFFF0080), // Hot Pink
-            Color(0xFF8000FF), // Purple
-            Color(0xFF0080FF), // Blue
-            Color(0xFF00FF80), // Cyan
-            Color(0xFF80FF00), // Lime
-            Color(0xFFFFFF00), // Yellow
-            Color(0xFFFF8000), // Orange
-            Color(0xFFFF0000)  // Red
-        )
+    private fun getModuleColor(
+        index: Int,
+        offset: Float,
+        totalModules: Int,
+        category: String
+    ): Color {
+        val count = totalModules.coerceAtLeast(1)
+        val wavePos = ((offset + (index.toFloat() / count) * gradientIntensity) % 1f + 1f) % 1f
 
-        val smoothColors = mutableListOf<Color>()
-        val segmentProgress = (offset + index.toFloat() / totalModules.coerceAtLeast(1)) % 1f
-        val colorIndex = (segmentProgress * baseColors.size * gradientIntensity).toInt() % baseColors.size
-        val nextColorIndex = (colorIndex + 1) % baseColors.size
-        val localProgress = (segmentProgress * baseColors.size * gradientIntensity) % 1f
-
-        // Create smooth transition between colors
-        for (i in 0..2) {
-            val currentIndex = (colorIndex + i) % baseColors.size
-            val nextIndex = (currentIndex + 1) % baseColors.size
-            smoothColors.add(lerpColor(baseColors[currentIndex], baseColors[nextIndex], localProgress))
-        }
-
-        return smoothColors
-    }
-
-    private fun getModuleColor(index: Int, rainbowOffset: Float, totalModules: Int, category: String): Color {
         return when (colorMode) {
-            ArrayListModule.ColorMode.RAINBOW -> {
-                val hue = (rainbowOffset + index.toFloat() / totalModules.coerceAtLeast(1) * gradientIntensity) % 1f
-                hsvToRgb(hue, 0.9f, 1f)
+            ArrayListModule.ColorMode.ASTOLFO -> {
+                val hue = (sin(wavePos * Math.PI * 2).toFloat() * 0.5f + 0.5f) * 0.35f + 0.55f
+                hsvToRgb(hue % 1f, 0.55f, 1f)
             }
             ArrayListModule.ColorMode.SMOOTH_GRADIENT -> {
-                val progress = (rainbowOffset + index.toFloat() / totalModules.coerceAtLeast(1)) % 1f
-                val hue = progress * 360f
-                hsvToRgb(hue / 360f, 0.85f, 1f)
+                val palette = listOf(
+                    Color(0xFFFF4D8D),
+                    Color(0xFFA855F7),
+                    Color(0xFF3B82F6),
+                    Color(0xFF06B6D4),
+                    Color(0xFFFF4D8D)
+                )
+                samplePalette(palette, wavePos)
+            }
+            ArrayListModule.ColorMode.RAINBOW -> {
+                hsvToRgb(wavePos, 0.78f, 1f)
             }
             ArrayListModule.ColorMode.GRADIENT -> {
-                val progress = index.toFloat() / maxOf(totalModules - 1, 1)
-                lerpColor(Color(0xFFFF0080), Color(0xFF00D4FF), progress)
+                val progress = index.toFloat() / maxOf(count - 1, 1)
+                lerpColor(Color(0xFFEF4444), Color(0xFFF43F5E), progress)
             }
             ArrayListModule.ColorMode.WAVE -> {
-                val wave = (sin((rainbowOffset * 2 * Math.PI + index * 0.3).toFloat()) * 0.5f + 0.5f)
-                hsvToRgb(wave, 0.9f, 1f)
+                val wave = sin((offset * 2 * Math.PI + index * 0.35).toFloat()) * 0.5f + 0.5f
+                lerpColor(WColors.Primary, Color(0xFF38BDF8), wave)
             }
             ArrayListModule.ColorMode.PULSE -> {
-                val pulse = abs(sin((rainbowOffset * Math.PI + index * 0.2).toFloat()))
-                Color.White.copy(alpha = 0.5f + pulse * 0.5f)
+                val pulse = abs(sin((offset * Math.PI + index * 0.15).toFloat()))
+                lerpColor(WColors.PrimaryDark, Color.White, 0.25f + pulse * 0.65f)
             }
-            ArrayListModule.ColorMode.STATIC -> WColors.Accent
+            ArrayListModule.ColorMode.SUNSET -> {
+                val palette = listOf(
+                    Color(0xFFFF5F6D),
+                    Color(0xFFFF9A44),
+                    Color(0xFFFFC371),
+                    Color(0xFFFF5F6D)
+                )
+                samplePalette(palette, wavePos)
+            }
+            ArrayListModule.ColorMode.OCEAN -> {
+                val palette = listOf(
+                    Color(0xFF00C6FF),
+                    Color(0xFF0072FF),
+                    Color(0xFF00F5D4),
+                    Color(0xFF00C6FF)
+                )
+                samplePalette(palette, wavePos)
+            }
+            ArrayListModule.ColorMode.STATIC -> WColors.AccentLight
             ArrayListModule.ColorMode.CATEGORY_BASED -> when (category) {
-                "Combat" -> Color(0xFFFF3333)
-                "Motion" -> Color(0xFF3399FF)
-                "Visual" -> Color(0xFF33FF66)
-                "Misc" -> Color(0xFFFFCC33)
-                "World" -> Color(0xFF33FFFF)
-                else -> WColors.Accent
+                "Combat" -> Color(0xFFFF4D4F)
+                "Motion" -> Color(0xFF38BDF8)
+                "Visual" -> Color(0xFF4ADE80)
+                "Misc" -> Color(0xFFFACC15)
+                "World" -> Color(0xFF22D3EE)
+                else -> WColors.AccentLight
             }
             ArrayListModule.ColorMode.RANDOM -> {
                 val colors = listOf(
-                    Color(0xFFFF0080), Color(0xFF0080FF),
-                    Color(0xFF00FF80), Color(0xFFFF8000),
-                    Color(0xFF8000FF), Color(0xFFFFFF00)
+                    Color(0xFFFF4D8D),
+                    Color(0xFF38BDF8),
+                    Color(0xFF4ADE80),
+                    Color(0xFFFB923C),
+                    Color(0xFFA78BFA),
+                    Color(0xFFFACC15)
                 )
                 colors[index % colors.size]
             }
         }
     }
 
+    private fun samplePalette(palette: List<Color>, progress: Float): Color {
+        if (palette.size < 2) return palette.firstOrNull() ?: Color.White
+        val scaled = progress.coerceIn(0f, 1f) * (palette.size - 1)
+        val idx = scaled.toInt().coerceAtMost(palette.size - 2)
+        val local = scaled - idx
+        return lerpColor(palette[idx], palette[idx + 1], local)
+    }
+
     private fun hsvToRgb(h: Float, s: Float, v: Float): Color {
-        val hDegrees = h * 360f
+        val hDegrees = (h % 1f + 1f) % 1f * 360f
         val c = v * s
         val x = c * (1 - abs((hDegrees / 60f) % 2 - 1))
         val m = v - c
