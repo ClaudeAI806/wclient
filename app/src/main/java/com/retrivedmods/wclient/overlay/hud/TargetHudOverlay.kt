@@ -91,7 +91,7 @@ class TargetHudOverlay : OverlayWindow() {
 
         // Visual config
         private var hudStyle by mutableStateOf("MODERN")
-        private var accentMode by mutableStateOf("HEALTH")
+        private var currentAccentMode by mutableStateOf("HEALTH")
         private var overlayScale by mutableStateOf(1.0f)
         private var displayDistance by mutableStateOf(true)
         private var displayStatus by mutableStateOf(true)
@@ -173,7 +173,7 @@ class TargetHudOverlay : OverlayWindow() {
         }
 
         fun setAccentMode(mode: String) {
-            accentMode = mode
+            currentAccentMode = mode
         }
 
         fun setShowDistance(show: Boolean) {
@@ -283,7 +283,7 @@ class TargetHudOverlay : OverlayWindow() {
                 localHealth = myHealth,
                 hurtFlash = targetHurtFlash,
                 style = hudStyle,
-                accentMode = accentMode,
+                accentMode = currentAccentMode,
                 scale = overlayScale,
                 showDistance = displayDistance,
                 showStatus = displayStatus,
