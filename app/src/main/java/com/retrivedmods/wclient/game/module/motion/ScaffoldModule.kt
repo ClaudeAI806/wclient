@@ -19,46 +19,60 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
 
     // Core modes & placement
     private val mode by enumValue("mode", ScaffoldMode.NORMAL, ScaffoldMode::class.java)
-    private val placePattern by enumValue("place_pattern", PlacePattern.NORMAL, PlacePattern::class.java)
-    private val delayMs by intValue("delay_ms", 45, 0..250)
-    private val delayJitterMs by intValue("delay_jitter_ms", 15, 0..80)
+    private val placePattern by enumValue("place_pattern", PlacePattern.HUMAN, PlacePattern::class.java)
+    private val delayMs by intValue("delay_ms", 42, 0..250)
+    private val delayJitterMs by intValue("delay_jitter_ms", 14, 0..80)
     private val expandBlocks by intValue("expand_blocks", 1, 1..4)
+    private val predictMove by boolValue("predict_move", true)
+    private val predictFactor by floatValue("predict_factor", 0.35f, 0.0f..1.0f)
     private val yOffset by intValue("y_offset", -1, -2..0)
     private val clickJitter by boolValue("click_jitter", true)
     private val swing by boolValue("swing", true)
+    private val stopInContainer by boolValue("stop_in_inventory", true)
 
-    // Rotation & linger
+    // Rotation & linger (Bedrock/PE friendly)
     private val rotate by boolValue("rotate", true)
-    private val rotationMode by enumValue("rotation_mode", RotationMode.SMOOTH, RotationMode::class.java)
-    private val rotationSpeed by floatValue("rotation_speed", 60f, 5f..180f)
-    private val rotationLingerMs by intValue("rotation_linger_ms", 250, 0..1200)
-    private val rotationJitter by floatValue("rotation_jitter", 0.4f, 0f..5f)
-    private val gcdFix by boolValue("gcd_fix", true)
+    private val rotationMode by enumValue("rotation_mode", RotationMode.HUMAN, RotationMode::class.java)
+    private val exactFaceAim by boolValue("exact_face_aim", true)
+    private val rotationSpeed by floatValue("rotation_speed", 55f, 5f..180f)
+    private val rotationLingerMs by intValue("rotation_linger_ms", 280, 0..1200)
+    private val rotationJitter by floatValue("rotation_jitter", 0.35f, 0f..4f)
+    private val gcdFix by boolValue("gcd_fix", false)
 
-    // Hotbar & inventory
+    // Hotbar & block selection
     private val autoSelect by boolValue("auto_select", true)
+    private val largestStack by boolValue("largest_stack", true)
+    private val filterNonBlocks by boolValue("filter_non_blocks", true)
     private val switchBack by boolValue("switch_back", false)
 
     // Movement & tower
     private val towerMode by enumValue("tower_mode", TowerMode.MOTION, TowerMode::class.java)
-    private val towerBoost by floatValue("tower_boost", 0.42f, 0.35f..0.60f)
+    private val towerBoost by floatValue("tower_boost", 0.42f, 0.32f..0.60f)
     private val sneakEdge by boolValue("sneak_edge", false)
     private val keepSprint by boolValue("keep_sprint", false)
+    private val safeWalk by boolValue("safe_walk", false)
+
+    // Bedrock eye height
+    private val eyeHeight = 1.62f
 
     // Runtime state
     private var lastPlaceTime = 0L
-    private var nextDelay = 45L
+    private var nextDelay = 42L
     private var placeCounter = 0
     private var wavePhase = 0.0
-    private var lastPlacePos: Vector3i? = null
     private var keepYLevel: Int? = null
     private var previousSlot: Int? = null
+    private var activeSlot: Int? = null
+
+    // Anti-duplicate recent placement cache (pos -> timestamp)
+    private val recentPlaces = LinkedHashMap<Vector3i, Long>()
 
     // Rotation state
     private var currentAim: Vector3f? = null
@@ -85,9 +99,10 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
         nextDelay = delayMs.toLong()
         placeCounter = 0
         wavePhase = 0.0
-        lastPlacePos = null
         keepYLevel = null
         previousSlot = null
+        activeSlot = null
+        recentPlaces.clear()
         currentAim = null
         lastTargetAim = null
         lastAimTime = 0L
@@ -101,6 +116,11 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
         try {
             val now = System.currentTimeMillis()
             val player = session.localPlayer
+
+            if (stopInContainer && player.openContainer != null) {
+                return
+            }
+
             val pos = packet.position ?: player.vec3Position
             val rot = packet.rotation ?: player.vec3Rotation
             val moveVec = packet.delta
@@ -113,7 +133,7 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
                 packet.inputData.remove(PlayerAuthInputData.STOP_SPRINTING)
             }
 
-            // Hold linger rotation between placements
+            // Hold smooth linger rotation between block placements
             if (rotate && rotationMode != RotationMode.NONE && lastTargetAim != null &&
                 now - lastAimTime <= rotationLingerMs
             ) {
@@ -126,17 +146,27 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
             }
 
             val isJumping = packet.inputData.contains(PlayerAuthInputData.JUMPING) ||
-                    packet.inputData.contains(PlayerAuthInputData.START_JUMPING)
+                packet.inputData.contains(PlayerAuthInputData.START_JUMPING)
+            val isMoving = moveVec != null && (abs(moveVec.x) > 0.015f || abs(moveVec.z) > 0.015f)
 
-            // Handle Tower movement boost while jumping
+            // Safe walk helper: subtle sneak when approaching block edges while moving on ground
+            if (safeWalk && isMoving && packet.inputData.contains(PlayerAuthInputData.VERTICAL_COLLISION)) {
+                val fx = pos.x - floor(pos.x)
+                val fz = pos.z - floor(pos.z)
+                if (fx < 0.22f || fx > 0.78f || fz < 0.22f || fz > 0.78f) {
+                    packet.inputData.add(PlayerAuthInputData.SNEAKING)
+                }
+            }
+
+            // Tower boost while jumping
             if (mode == ScaffoldMode.TOWER && isJumping) {
                 handleTowerMotion(packet)
             }
 
-            // Telly mode: brief jump trigger before placing while moving on ground
+            // Telly mode: brief jump trigger while moving on ground
             if (mode == ScaffoldMode.TELLEY &&
                 packet.inputData.contains(PlayerAuthInputData.VERTICAL_COLLISION) &&
-                moveVec != null && (abs(moveVec.x) > 0.02f || abs(moveVec.z) > 0.02f)
+                isMoving
             ) {
                 packet.inputData.add(PlayerAuthInputData.START_JUMPING)
             }
@@ -145,16 +175,28 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
 
             val slotAndItem = resolveBlockSlot() ?: return
             val targetBlock = computeTargetBlock(pos, rot, moveVec)
-            val face = computeBestFace(pos, targetBlock, mode == ScaffoldMode.TOWER && isJumping)
 
-            // Avoid double-placing the exact same coordinate back-to-back within one cycle
-            if (targetBlock == lastPlacePos && now - lastPlaceTime < (nextDelay + 35L)) return
+            // Avoid spamming the exact same coordinate before the server updates
+            pruneRecentPlaces(now)
+            val lastSame = recentPlaces[targetBlock]
+            if (lastSame != null && now - lastSame < (nextDelay + 55L).coerceAtLeast(85L)) {
+                return
+            }
+
+            val isTowering = mode == ScaffoldMode.TOWER && isJumping
+            val face = computeBestFace(pos, targetBlock, isTowering)
+            val clickPos = computeFaceClickPosition(face)
 
             if (sneakEdge) {
                 packet.inputData.add(PlayerAuthInputData.SNEAKING)
             }
 
-            val aim = computeAimRotation(rot, moveVec, isJumping)
+            val aim = if (exactFaceAim) {
+                computeAimToBlockFace(pos, targetBlock, clickPos)
+            } else {
+                computeAimRotation(rot, moveVec, isJumping)
+            }
+
             if (rotate && rotationMode != RotationMode.NONE) {
                 lastTargetAim = aim
                 lastAimTime = now
@@ -164,32 +206,48 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
             }
 
             val originalSlot = player.inventory.heldItemSlot.coerceIn(0, 8)
-            val switched = slotAndItem.first != originalSlot
-            if (switched) {
+            val needSwitch = slotAndItem.first != originalSlot && activeSlot != slotAndItem.first
+            if (needSwitch) {
                 if (previousSlot == null) previousSlot = originalSlot
                 selectHotbarSlot(slotAndItem.first, slotAndItem.second)
+                activeSlot = slotAndItem.first
             }
 
             placeBlockAt(
                 blockPos = targetBlock,
                 blockFace = face,
+                clickPos = clickPos,
                 hotbarSlot = slotAndItem.first,
                 itemInHand = slotAndItem.second,
                 playerPos = pos
             )
 
-            if (switched && switchBack) {
+            if (switchBack && slotAndItem.first != originalSlot) {
                 val restoreSlot = previousSlot ?: originalSlot
                 val restoreItem = player.inventory.content.getOrNull(restoreSlot) ?: ItemData.AIR
                 selectHotbarSlot(restoreSlot, restoreItem)
                 previousSlot = null
+                activeSlot = null
             }
 
             lastPlaceTime = now
-            lastPlacePos = targetBlock
+            recentPlaces[targetBlock] = now
             nextDelay = computeNextDelay()
         } catch (_: Throwable) {
-            // Guard against transient packet/inventory states during world transitions
+            // Keep client stable during transient packet/inventory states
+        }
+    }
+
+    private fun pruneRecentPlaces(now: Long) {
+        val it = recentPlaces.entries.iterator()
+        while (it.hasNext()) {
+            if (now - it.next().value > 450L) {
+                it.remove()
+            }
+        }
+        while (recentPlaces.size > 8) {
+            val first = recentPlaces.keys.firstOrNull() ?: break
+            recentPlaces.remove(first)
         }
     }
 
@@ -209,7 +267,11 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
             TowerMode.SLOW -> {
                 val motionPacket = SetEntityMotionPacket().apply {
                     runtimeEntityId = player.runtimeEntityId
-                    motion = Vector3f.from(player.motionX * 0.1f, (towerBoost * 0.85f).coerceAtLeast(0.32f), player.motionZ * 0.1f)
+                    motion = Vector3f.from(
+                        player.motionX * 0.1f,
+                        (towerBoost * 0.85f).coerceAtLeast(0.32f),
+                        player.motionZ * 0.1f
+                    )
                 }
                 session.clientBound(motionPacket)
             }
@@ -222,6 +284,11 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
         placeCounter++
 
         return when (placePattern) {
+            PlacePattern.HUMAN -> {
+                val g = (Random.nextFloat() + Random.nextFloat() + Random.nextFloat()) / 3f
+                val offset = ((g * 2f - 1f) * jitter).toInt()
+                (base + offset).toLong().coerceAtLeast(12L)
+            }
             PlacePattern.NORMAL -> {
                 val j = if (jitter > 0) Random.nextInt(-jitter, jitter + 1) else 0
                 (base + j).toLong().coerceAtLeast(0L)
@@ -233,9 +300,9 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
             }
             PlacePattern.BURST -> {
                 if (placeCounter % 4 == 0) {
-                    (base + jitter + 35).toLong().coerceAtLeast(40L)
+                    (base + jitter + 30).toLong().coerceAtLeast(38L)
                 } else {
-                    (base / 2).toLong().coerceAtLeast(10L)
+                    (base / 2).toLong().coerceAtLeast(12L)
                 }
             }
             PlacePattern.WAVE -> {
@@ -254,38 +321,80 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
                 floor(pos.y).toInt() + yOffset
         }
 
+        val predX = if (predictMove && moveVec != null) pos.x + (moveVec.x * predictFactor).coerceIn(-0.6f, 0.6f) else pos.x
+        val predZ = if (predictMove && moveVec != null) pos.z + (moveVec.z * predictFactor).coerceIn(-0.6f, 0.6f) else pos.z
+
         if (mode == ScaffoldMode.EXPAND && expandBlocks > 0) {
             val yawRad = Math.toRadians(rot.y.toDouble())
             val dirX = -sin(yawRad)
             val dirZ = cos(yawRad)
-            val ex = floor(pos.x + dirX * expandBlocks).toInt()
-            val ez = floor(pos.z + dirZ * expandBlocks).toInt()
-            return Vector3i.from(ex, baseY, ez)
+            return Vector3i.from(
+                floor(predX + dirX * expandBlocks).toInt(),
+                baseY,
+                floor(predZ + dirZ * expandBlocks).toInt()
+            )
         }
 
         if (mode == ScaffoldMode.DIAGONAL && moveVec != null) {
-            val len = kotlin.math.sqrt((moveVec.x * moveVec.x + moveVec.z * moveVec.z).toDouble())
+            val len = sqrt((moveVec.x * moveVec.x + moveVec.z * moveVec.z).toDouble())
             if (len > 0.02) {
                 val dx = moveVec.x / len
                 val dz = moveVec.z / len
-                val ex = floor(pos.x + dx * 0.65).toInt()
-                val ez = floor(pos.z + dz * 0.65).toInt()
-                return Vector3i.from(ex, baseY, ez)
+                return Vector3i.from(
+                    floor(predX + dx * 0.65).toInt(),
+                    baseY,
+                    floor(predZ + dz * 0.65).toInt()
+                )
             }
         }
 
-        return Vector3i.from(floor(pos.x).toInt(), baseY, floor(pos.z).toInt())
+        return Vector3i.from(floor(predX).toInt(), baseY, floor(predZ).toInt())
     }
 
     private fun computeBestFace(playerPos: Vector3f, targetBlock: Vector3i, towering: Boolean): Int {
-        if (towering) return 1 // Top face
+        if (towering) return 1 // Top face (UP)
         val dx = playerPos.x - (targetBlock.x + 0.5f)
         val dz = playerPos.z - (targetBlock.z + 0.5f)
         return when {
-            abs(dx) < 0.35f && abs(dz) < 0.35f -> 1 // Up
-            abs(dx) > abs(dz) -> if (dx > 0f) 5 else 4 // East / West
-            else -> if (dz > 0f) 3 else 2 // South / North
+            abs(dx) < 0.35f && abs(dz) < 0.35f -> 1 // UP
+            abs(dx) > abs(dz) -> if (dx > 0f) 5 else 4 // EAST (+X) / WEST (-X)
+            else -> if (dz > 0f) 3 else 2 // SOUTH (+Z) / NORTH (-Z)
         }
+    }
+
+    /**
+     * Exact face-aligned click coordinates in [0, 1] block space for Bedrock PE.
+     */
+    private fun computeFaceClickPosition(blockFace: Int): Vector3f {
+        val r = { if (clickJitter) 0.22f + Random.nextFloat() * 0.56f else 0.5f }
+        return when (blockFace) {
+            0 -> Vector3f.from(r(), 0.0f, r()) // DOWN
+            1 -> Vector3f.from(r(), 1.0f, r()) // UP
+            2 -> Vector3f.from(r(), r(), 0.0f) // NORTH (-Z)
+            3 -> Vector3f.from(r(), r(), 1.0f) // SOUTH (+Z)
+            4 -> Vector3f.from(0.0f, r(), r()) // WEST (-X)
+            5 -> Vector3f.from(1.0f, r(), r()) // EAST (+X)
+            else -> Vector3f.from(0.5f, 1.0f, 0.5f)
+        }
+    }
+
+    private fun computeAimToBlockFace(playerPos: Vector3f, targetBlock: Vector3i, clickPos: Vector3f): Vector3f {
+        val eyeX = playerPos.x
+        val eyeY = playerPos.y + eyeHeight
+        val eyeZ = playerPos.z
+
+        val hitX = targetBlock.x + clickPos.x
+        val hitY = targetBlock.y + clickPos.y
+        val hitZ = targetBlock.z + clickPos.z
+
+        val dx = (hitX - eyeX).toDouble()
+        val dy = (hitY - eyeY).toDouble()
+        val dz = (hitZ - eyeZ).toDouble()
+        val hDist = sqrt(dx * dx + dz * dz).coerceAtLeast(0.0001)
+
+        val yaw = Math.toDegrees(atan2(-dx, dz)).toFloat()
+        val pitch = (-Math.toDegrees(atan2(dy, hDist))).toFloat().coerceIn(-89.9f, 89.9f)
+        return Vector3f.from(pitch, yaw, 0f)
     }
 
     private fun computeAimRotation(rot: Vector3f, moveVec: Vector3f?, isJumping: Boolean): Vector3f {
@@ -298,8 +407,8 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
             else -> wrapAngle180(rot.y + 180f)
         }
         val pitch = when {
-            mode == ScaffoldMode.TOWER && isJumping -> 89f
-            mode == ScaffoldMode.TELLEY -> 81f
+            mode == ScaffoldMode.TOWER && isJumping -> 88.5f
+            mode == ScaffoldMode.TELLEY -> 80.5f
             else -> 78f
         }
         return Vector3f.from(pitch, yaw, 0f)
@@ -316,23 +425,35 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
             RotationMode.SILENT, RotationMode.BACKWARD -> {
                 // Direct silent aim
             }
+            RotationMode.HUMAN -> {
+                val dy = wrapAngle180(target.y - base.y)
+                val dp = target.x - base.x
+                val dist = sqrt(dy * dy + dp * dp)
+                val factor = when {
+                    dist < 5f -> 0.38f
+                    dist < 18f -> 0.55f
+                    else -> 0.72f
+                }
+                nextYaw = base.y + (dy * factor).coerceIn(-maxStep, maxStep)
+                nextPitch = (base.x + (dp * factor).coerceIn(-maxStep, maxStep)).coerceIn(-89.9f, 89.9f)
+            }
             RotationMode.SMOOTH -> {
                 val dy = wrapAngle180(target.y - base.y)
                 val dp = target.x - base.x
                 nextYaw = base.y + (dy * 0.45f).coerceIn(-maxStep, maxStep)
-                nextPitch = (base.x + (dp * 0.45f).coerceIn(-maxStep, maxStep)).coerceIn(-90f, 90f)
+                nextPitch = (base.x + (dp * 0.45f).coerceIn(-maxStep, maxStep)).coerceIn(-89.9f, 89.9f)
             }
             RotationMode.LINEAR -> {
                 val dy = wrapAngle180(target.y - base.y)
                 val dp = target.x - base.x
                 nextYaw = base.y + dy.coerceIn(-maxStep, maxStep)
-                nextPitch = (base.x + dp.coerceIn(-maxStep, maxStep)).coerceIn(-90f, 90f)
+                nextPitch = (base.x + dp.coerceIn(-maxStep, maxStep)).coerceIn(-89.9f, 89.9f)
             }
         }
 
         if (rotationJitter > 0f) {
             nextYaw += (Random.nextFloat() - 0.5f) * rotationJitter * 2f
-            nextPitch = (nextPitch + (Random.nextFloat() - 0.5f) * rotationJitter * 2f).coerceIn(-90f, 90f)
+            nextPitch = (nextPitch + (Random.nextFloat() - 0.5f) * rotationJitter * 2f).coerceIn(-89.9f, 89.9f)
         }
 
         if (gcdFix) {
@@ -340,7 +461,7 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
             val dy = wrapAngle180(nextYaw - base.y)
             val dp = nextPitch - base.x
             nextYaw = base.y + (dy / gcd).roundToInt() * gcd
-            nextPitch = (base.x + (dp / gcd).roundToInt() * gcd).coerceIn(-90f, 90f)
+            nextPitch = (base.x + (dp / gcd).roundToInt() * gcd).coerceIn(-89.9f, 89.9f)
         }
 
         return Vector3f.from(nextPitch, nextYaw, 0f)
@@ -350,18 +471,39 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
         val inv = session.localPlayer.inventory
         val heldSlot = inv.heldItemSlot.coerceIn(0, 8)
         val heldItem = inv.hand
-        if (isPlaceableItem(heldItem)) {
+
+        if (isPlaceableItem(heldItem) && !largestStack) {
             return heldSlot to heldItem
         }
-        if (!autoSelect) return null
+
+        if (!autoSelect) {
+            return if (isPlaceableItem(heldItem)) heldSlot to heldItem else null
+        }
+
+        var bestSlot = -1
+        var bestItem: ItemData? = null
+        var bestCount = 0
 
         for (slot in 0..8) {
             val item = inv.content.getOrNull(slot) ?: continue
-            if (isPlaceableItem(item)) {
+            if (!isPlaceableItem(item)) continue
+            if (!largestStack) {
                 return slot to item
             }
+            if (item.count > bestCount) {
+                bestCount = item.count
+                bestSlot = slot
+                bestItem = item
+            }
         }
-        return null
+
+        return if (bestSlot != -1 && bestItem != null) {
+            bestSlot to bestItem
+        } else if (isPlaceableItem(heldItem)) {
+            heldSlot to heldItem
+        } else {
+            null
+        }
     }
 
     private fun restorePreviousSlotIfNeeded() {
@@ -370,12 +512,33 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
         try {
             val item = session.localPlayer.inventory.content.getOrNull(slot) ?: ItemData.AIR
             selectHotbarSlot(slot, item)
-        } catch (_: Throwable) {}
+        } catch (_: Throwable) {
+        }
     }
 
     private fun isPlaceableItem(item: ItemData): Boolean {
-        if (item === ItemData.AIR) return false
-        return item.count > 0
+        if (item === ItemData.AIR || item.count <= 0) return false
+        if (!filterNonBlocks) return true
+
+        val id = try {
+            item.definition?.identifier?.lowercase().orEmpty()
+        } catch (_: Throwable) {
+            ""
+        }
+        if (id.isEmpty()) return true
+
+        val blockedKeywords = listOf(
+            "sword", "pickaxe", "axe", "shovel", "hoe",
+            "bow", "crossbow", "trident", "shears", "flint_and_steel",
+            "helmet", "chestplate", "leggings", "boots", "elytra", "shield", "totem",
+            "apple", "beef", "porkchop", "chicken", "mutton", "rabbit", "bread",
+            "carrot", "potato", "beetroot", "melon_slice", "cookie", "pie", "stew", "soup",
+            "potion", "milk", "water_bucket", "lava_bucket", "bucket", "ender_pearl",
+            "snowball", "egg", "firework", "compass", "clock", "map", "paper", "book",
+            "arrow", "rod", "stick", "string", "feather", "bone", "diamond", "ingot",
+            "nugget", "coal", "emerald", "redstone_dust", "dye", "seed", "spawn_egg"
+        )
+        return blockedKeywords.none { id.contains(it) }
     }
 
     private fun selectHotbarSlot(slot: Int, item: ItemData) {
@@ -392,20 +555,11 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
     private fun placeBlockAt(
         blockPos: Vector3i,
         blockFace: Int,
+        clickPos: Vector3f,
         hotbarSlot: Int,
         itemInHand: ItemData,
         playerPos: Vector3f
     ) {
-        val clickPos = if (clickJitter) {
-            Vector3f.from(
-                0.25f + Random.nextFloat() * 0.5f,
-                if (blockFace == 1) 1.0f else 0.25f + Random.nextFloat() * 0.5f,
-                0.25f + Random.nextFloat() * 0.5f
-            )
-        } else {
-            Vector3f.from(0.5f, 1.0f, 0.5f)
-        }
-
         val tx = InventoryTransactionPacket().apply {
             transactionType = InventoryTransactionType.ITEM_USE
             actionType = 0
@@ -445,6 +599,7 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
     }
 
     enum class PlacePattern {
+        HUMAN,
         NORMAL,
         RANDOM,
         BURST,
@@ -460,6 +615,7 @@ class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
     enum class RotationMode {
         NONE,
         SILENT,
+        HUMAN,
         SMOOTH,
         LINEAR,
         BACKWARD
