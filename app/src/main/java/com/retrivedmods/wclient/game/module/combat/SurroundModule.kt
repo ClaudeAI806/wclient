@@ -146,7 +146,7 @@ class SurroundModule : Module("surround", ModuleCategory.Combat) {
     private fun isAllowed(item: ItemData): Boolean {
         if (item === ItemData.AIR || item.count <= 0) return false
         val id = try {
-            item.definition?.identifier?.lowercase().orEmpty()
+            item.definition?.identifier()?.lowercase().orEmpty()
         } catch (_: Throwable) {
             ""
         }
