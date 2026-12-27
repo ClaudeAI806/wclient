@@ -6,7 +6,6 @@ import android.os.Environment
 import com.retrivedmods.wclient.application.AppContext
 import com.retrivedmods.wclient.game.module.combat.ACAModule
 import com.retrivedmods.wclient.game.module.combat.AntiCrystalModule
-import com.retrivedmods.wclient.game.module.combat.AntiKnockbackModule
 import com.retrivedmods.wclient.game.module.combat.CrystalSmashModule
 import com.retrivedmods.wclient.game.module.combat.EnemyHunterModule
 import com.retrivedmods.wclient.game.module.combat.HitAndRunModule
@@ -14,11 +13,16 @@ import com.retrivedmods.wclient.game.module.combat.AimbotModule
 import com.retrivedmods.wclient.game.module.combat.AntiBotModule
 import com.retrivedmods.wclient.game.module.combat.HitboxModule
 import com.retrivedmods.wclient.game.module.combat.KillauraModule
-import com.retrivedmods.wclient.game.module.combat.AutoCritsModule
+import com.retrivedmods.wclient.game.module.visual.HitEffectModule
+import com.retrivedmods.wclient.game.module.misc.FastBreakModule
+import com.retrivedmods.wclient.game.module.motion.ClipModule
+import com.retrivedmods.wclient.game.module.motion.NoSlowDownModule
+import com.retrivedmods.wclient.game.module.motion.NoFallModule
+import com.retrivedmods.wclient.game.module.motion.BlinkModule
+import com.retrivedmods.wclient.game.module.motion.BlockFlyModule
+import com.retrivedmods.wclient.game.module.combat.SurroundModule
 import com.retrivedmods.wclient.game.module.combat.TriggerBotModule
 import com.retrivedmods.wclient.game.module.combat.VelocityModule
-import com.retrivedmods.wclient.game.module.combat.WAuraModule
-import com.retrivedmods.wclient.game.module.combat.SmartAuraModule
 import com.retrivedmods.wclient.game.module.combat.AutoFightModule
 import com.retrivedmods.wclient.game.module.combat.AutoHvHModule
 import com.retrivedmods.wclient.game.module.combat.AutoTotemModule
@@ -60,7 +64,6 @@ import com.retrivedmods.wclient.game.module.world.AutoEatModule
 import com.retrivedmods.wclient.game.module.world.AutoHouseModule
 import com.retrivedmods.wclient.game.module.visual.MusicModule
 import com.retrivedmods.wclient.game.module.world.AutoBoxModule
-import com.retrivedmods.wclient.game.module.motion.ScaffoldModule
 import com.retrivedmods.wclient.game.module.motion.SpeedModule
 import com.retrivedmods.wclient.game.module.motion.JitterFlyModule
 import com.retrivedmods.wclient.game.module.motion.SpiderModule
@@ -100,10 +103,16 @@ object ModuleManager {
     init {
         with(_modules) {
             // Combat
-            add(WAuraModule())
-            add(SmartAuraModule())
             add(HotbarSwitcherModule())
             add(KillauraModule())
+            add(HitEffectModule())
+            add(FastBreakModule())
+            add(ClipModule())
+            add(NoSlowDownModule())
+            add(NoFallModule())
+            add(BlinkModule())
+            add(BlockFlyModule())
+            add(SurroundModule())
             add(AimbotModule())
             add(AntiBotModule())
             add(VelocityModule())
@@ -113,13 +122,11 @@ object ModuleManager {
             add(AutoTotemModule())
             add(AutoHvHModule())
             add(EnemyHunterModule())
-            add(AntiKnockbackModule())
 
             add(AntiCrystalModule())
             add(HitAndRunModule())
             add(HitboxModule())
             add(CrystalSmashModule())
-            add(AutoCritsModule())
             add(TriggerBotModule())
 
             // Motion
@@ -137,7 +144,6 @@ object ModuleManager {
             add(AutoWalkModule())
             add(AntiAFKModule())
             add(SpiderModule())
-            add(ScaffoldModule())
             add(DamageFlyModule())
             add(AutoEatModule())
             add(AutoHouseModule())

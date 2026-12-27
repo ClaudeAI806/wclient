@@ -10,24 +10,22 @@ import org.cloudburstmc.protocol.bedrock.packet.SetEntityMotionPacket
 
 class AirJumpModule : Module("air_jump", ModuleCategory.Motion) {
 
-    override fun beforePacketBound(interceptablePacket: InterceptablePacket) {
-        if (!isEnabled) {
-            return
-        }
+    private val jumpHeight by floatValue("jump_height", 0.42f, 0.25f..0.8f)
 
+    override fun beforePacketBound(interceptablePacket: InterceptablePacket) {
+        if (!isEnabled || !isSessionCreated) return
         val packet = interceptablePacket.packet
-        if (packet is PlayerAuthInputPacket) {
+        if (packet !is PlayerAuthInputPacket) return
+
+        try {
             if (packet.inputData.contains(PlayerAuthInputData.JUMP_DOWN)) {
-                val motionPacket = SetEntityMotionPacket().apply {
-                    runtimeEntityId = session.localPlayer.runtimeEntityId
-                    motion = Vector3f.from(
-                        session.localPlayer.motionX,
-                        0.42f,
-                        session.localPlayer.motionZ
-                    )
-                }
-                session.clientBound(motionPacket)
+                val player = session.localPlayer
+                session.clientBound(SetEntityMotionPacket().apply {
+                    runtimeEntityId = player.runtimeEntityId
+                    motion = Vector3f.from(player.motionX, jumpHeight, player.motionZ)
+                })
             }
+        } catch (_: Throwable) {
         }
     }
 }
