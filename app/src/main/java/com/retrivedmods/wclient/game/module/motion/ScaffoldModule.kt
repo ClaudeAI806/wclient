@@ -1,516 +1,467 @@
 package com.retrivedmods.wclient.game.module.motion
 
-import com.retrivedmods.wclient.game.ActionBarManager
 import com.retrivedmods.wclient.game.InterceptablePacket
 import com.retrivedmods.wclient.game.Module
 import com.retrivedmods.wclient.game.ModuleCategory
-import org.cloudburstmc.math.vector.Vector2f
 import org.cloudburstmc.math.vector.Vector3f
 import org.cloudburstmc.math.vector.Vector3i
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventoryTransactionType
-import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.ItemUseTransaction
+import org.cloudburstmc.protocol.bedrock.packet.AnimatePacket
 import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket
 import org.cloudburstmc.protocol.bedrock.packet.MobEquipmentPacket
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket
-import org.cloudburstmc.protocol.bedrock.packet.UpdateBlockPacket
+import org.cloudburstmc.protocol.bedrock.packet.SetEntityMotionPacket
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sqrt
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.random.Random
 
-/**
- * Scaffold with the option list of the Solstice 26.60 Scaffold.
- *
- * Option names and modes come from that client, the behaviour is our own implementation.
- *
- * How it knows what is solid: the relay has no world data, so it remembers
- *  - the tile you stand on (only when your whole hitbox is over that tile),
- *  - every block it placed,
- *  - every block the server confirms with UpdateBlockPacket (air removes it again).
- * A new block is always placed against one of those blocks.
- *
- * PLACEMENT
- *  placement        NORMAL = under your feet, EXTEND = also `extend` tiles in your moving direction,
- *                   BACKWARDS = `extend` tiles behind you (bridging while walking backwards).
- *  extend           how many tiles for EXTEND / BACKWARDS.
- *  range            maximum distance to a block that is placed.
- *  places           blocks per tick; randomize_places + places_range randomize it (places +- range).
- *  diagonal_bypass  when walking diagonally, fill the two side tiles before the corner tile.
- *  avoid_underplace never place blocks that lie more than one block below your feet.
- *  lock_y           keep the bridge at the height you started on while you jump.
- *  click_position   CENTER, RANDOM (anywhere on the face) or BEDROCK (like a real touch: 0.15..0.85).
- *
- * TIMING
- *  place_delay      wait place_delay_ms between blocks; alt_delay_ms is used instead when the block
- *                   is placed against the same face as the last one.
- *  first_event      wait a random 60 to 140 ms before the first block of a new bridge.
- *
- * ROTATION
- *  flick_mode       NONE (never touch the view), NORMAL (look down every tick),
- *                   FLICK (look down only on the tick that places a block).
- *
- * BLOCKS
- *  switch_prio      FIRST = first block stack in the hotbar, HIGHEST = largest stack.
- *  switch_mode      NORMAL = really switch slot, FAKE = silent switch (back to your item afterwards).
- *  hotbar_only      blocks always come from the hotbar (inventory slots cannot be equipped from here).
- *
- * TOWER (hold jump)
- *  tower_mode       OFF, NORMAL (block under your feet while rising), FAKE (also places one block
- *                   ahead of time, as soon as you leave the ground).
- *  tower_speed      multiplier on the place rate while towering.
- *  allow_movement   off = sideways input is removed while towering.
- *  fall_distance_check  tower only when you are not already falling.
- *
- * CLUTCH (saving yourself in the air)
- *  clutch_fall_dist fall distance at which clutching starts, clutch_places blocks per tick,
- *  fast_clutch      ignores the place delay while clutching.
- *
- * HUD
- *  hud, hud_style (SIMPLE, AEOLUS), bold_counter: block counter in the action bar.
- *
- * Accepted but without an effect here: tower_timer (game timer), background_blur,
- * vertical_offset (screen drawing).
- */
-class ScaffoldModule : Module("scaffold", ModuleCategory.Motion) {
+class ScaffoldModule : Module("scaffold", ModuleCategory.World) {
 
-    enum class Placement { NORMAL, EXTEND, BACKWARDS }
-    enum class FlickMode { NONE, NORMAL, FLICK }
-    enum class SwitchPrio { FIRST, HIGHEST }
-    enum class SwitchMode { NORMAL, FAKE }
-    enum class TowerMode { OFF, NORMAL, FAKE }
-    enum class ClickPosition { CENTER, RANDOM, BEDROCK }
-    enum class HudStyle { SIMPLE, AEOLUS }
+    // Core modes & placement
+    private val mode by enumValue("mode", ScaffoldMode.NORMAL, ScaffoldMode::class.java)
+    private val placePattern by enumValue("place_pattern", PlacePattern.NORMAL, PlacePattern::class.java)
+    private val delayMs by intValue("delay_ms", 45, 0..250)
+    private val delayJitterMs by intValue("delay_jitter_ms", 15, 0..80)
+    private val expandBlocks by intValue("expand_blocks", 1, 1..4)
+    private val yOffset by intValue("y_offset", -1, -2..0)
+    private val clickJitter by boolValue("click_jitter", true)
+    private val swing by boolValue("swing", true)
 
-    // placement
-    private val placement by enumValue("placement", Placement.NORMAL, Placement::class.java)
-    private val extend by intValue("extend", 2, 0..4)
-    private val rangeValue by floatValue("range", 4.5f, 1f..6f)
-    private val places by intValue("places", 1, 1..4)
-    private val randomizePlaces by boolValue("randomize_places", false)
-    private val placesRange by intValue("places_range", 1, 0..3)
-    private val diagonalBypass by boolValue("diagonal_bypass", true)
-    private val avoidUnderplace by boolValue("avoid_underplace", true)
-    private val lockY by boolValue("lock_y", true)
-    private val clickPosition by enumValue("click_position", ClickPosition.CENTER, ClickPosition::class.java)
+    // Rotation & linger
+    private val rotate by boolValue("rotate", true)
+    private val rotationMode by enumValue("rotation_mode", RotationMode.SMOOTH, RotationMode::class.java)
+    private val rotationSpeed by floatValue("rotation_speed", 60f, 5f..180f)
+    private val rotationLingerMs by intValue("rotation_linger_ms", 250, 0..1200)
+    private val rotationJitter by floatValue("rotation_jitter", 0.4f, 0f..5f)
+    private val gcdFix by boolValue("gcd_fix", true)
 
-    // timing
-    private val placeDelay by boolValue("place_delay", true)
-    private val placeDelayMs by intValue("place_delay_ms", 40, 0..300)
-    private val altDelayMs by intValue("alt_delay_ms", 60, 0..300)
-    private val firstEvent by boolValue("first_event", false)
+    // Hotbar & inventory
+    private val autoSelect by boolValue("auto_select", true)
+    private val switchBack by boolValue("switch_back", false)
 
-    // rotation
-    private val flickMode by enumValue("flick_mode", FlickMode.NORMAL, FlickMode::class.java)
+    // Movement & tower
+    private val towerMode by enumValue("tower_mode", TowerMode.MOTION, TowerMode::class.java)
+    private val towerBoost by floatValue("tower_boost", 0.42f, 0.35f..0.60f)
+    private val sneakEdge by boolValue("sneak_edge", false)
+    private val keepSprint by boolValue("keep_sprint", false)
 
-    // blocks
-    private val switchPrio by enumValue("switch_prio", SwitchPrio.FIRST, SwitchPrio::class.java)
-    private val switchMode by enumValue("switch_mode", SwitchMode.FAKE, SwitchMode::class.java)
-    private val hotbarOnly by boolValue("hotbar_only", true)
+    // Runtime state
+    private var lastPlaceTime = 0L
+    private var nextDelay = 45L
+    private var placeCounter = 0
+    private var wavePhase = 0.0
+    private var lastPlacePos: Vector3i? = null
+    private var keepYLevel: Int? = null
+    private var previousSlot: Int? = null
 
-    // tower
-    private val towerMode by enumValue("tower_mode", TowerMode.OFF, TowerMode::class.java)
-    private val towerSpeed by floatValue("tower_speed", 1f, 0.5f..2f)
-    private val towerTimer by floatValue("tower_timer", 1f, 0.5f..2f)
-    private val allowMovement by boolValue("allow_movement", true)
-    private val fallDistanceCheck by boolValue("fall_distance_check", true)
-
-    // clutch
-    private val clutchFallDist by floatValue("clutch_fall_dist", 3f, 1f..10f)
-    private val clutchPlaces by intValue("clutch_places", 2, 1..4)
-    private val fastClutch by boolValue("fast_clutch", true)
-
-    // hud
-    private val hud by boolValue("hud", false)
-    private val hudStyle by enumValue("hud_style", HudStyle.SIMPLE, HudStyle::class.java)
-    private val boldCounter by boolValue("bold_counter", false)
-    private val backgroundBlur by boolValue("background_blur", false)
-    private val verticalOffset by floatValue("vertical_offset", 0f, -100f..100f)
-
-    private val solid = HashSet<Vector3i>()
-    private val pending = HashMap<Vector3i, Long>()
-    private var lockedY: Int? = null
-    private var lastPlace = 0L
-    private var lastFace = -1
-    private var lastGroundFeetY = Float.NaN
-    private var rotateIndex = 0
-    private var serverSlot = -1
-    private var bridgeStart = 0L
-    private var firstEventWait = 0L
-    private var lastHudTime = 0L
-    private var hudShown = false
-
-    override val suffix: String?
-        get() = placement.name.lowercase().replaceFirstChar { it.uppercase() }
+    // Rotation state
+    private var currentAim: Vector3f? = null
+    private var lastTargetAim: Vector3f? = null
+    private var lastAimTime = 0L
 
     override fun onEnabled() {
         super.onEnabled()
-        reset()
-        if (isSessionCreated) serverSlot = session.localPlayer.inventory.heldItemSlot
+        resetState()
     }
 
     override fun onDisabled() {
         super.onDisabled()
-        restoreSlot()
-        reset()
-        clearHud()
+        restorePreviousSlotIfNeeded()
+        resetState()
     }
 
     override fun onDisconnect(reason: String) {
-        reset()
+        resetState()
     }
 
-    private fun reset() {
-        solid.clear()
-        pending.clear()
-        lockedY = null
-        lastFace = -1
-        lastGroundFeetY = Float.NaN
-        rotateIndex = 0
-        bridgeStart = 0L
+    private fun resetState() {
+        lastPlaceTime = 0L
+        nextDelay = delayMs.toLong()
+        placeCounter = 0
+        wavePhase = 0.0
+        lastPlacePos = null
+        keepYLevel = null
+        previousSlot = null
+        currentAim = null
+        lastTargetAim = null
+        lastAimTime = 0L
     }
-
-    private fun clearHud() {
-        if (!hudShown) return
-        hudShown = false
-        ActionBarManager.removeModule("scaffold")
-        if (isSessionCreated) ActionBarManager.display(session)
-    }
-
-    // ---- packets -------------------------------------------------------------------------
 
     override fun beforePacketBound(interceptablePacket: InterceptablePacket) {
         if (!isEnabled || !isSessionCreated) return
+        val packet = interceptablePacket.packet
+        if (packet !is PlayerAuthInputPacket) return
 
-        when (val packet = interceptablePacket.packet) {
-            is UpdateBlockPacket -> learnFromServer(packet)
-            is PlayerAuthInputPacket -> {
-                try {
-                    onInput(packet)
-                } catch (t: Throwable) {
-                    // A scaffold problem must never close the connection.
+        try {
+            val now = System.currentTimeMillis()
+            val player = session.localPlayer
+            val pos = packet.position ?: player.vec3Position
+            val rot = packet.rotation ?: player.vec3Rotation
+            val moveVec = packet.delta
+
+            if (keepYLevel == null) {
+                keepYLevel = floor(pos.y).toInt() + yOffset
+            }
+
+            if (keepSprint && packet.inputData.contains(PlayerAuthInputData.STOP_SPRINTING)) {
+                packet.inputData.remove(PlayerAuthInputData.STOP_SPRINTING)
+            }
+
+            // Hold linger rotation between placements
+            if (rotate && rotationMode != RotationMode.NONE && lastTargetAim != null &&
+                now - lastAimTime <= rotationLingerMs
+            ) {
+                val stepped = stepRotation(rot, lastTargetAim!!)
+                currentAim = stepped
+                packet.rotation = Vector3f.from(stepped.x, stepped.y, packet.rotation.z)
+            } else if (now - lastAimTime > rotationLingerMs) {
+                currentAim = null
+                lastTargetAim = null
+            }
+
+            val isJumping = packet.inputData.contains(PlayerAuthInputData.JUMPING) ||
+                    packet.inputData.contains(PlayerAuthInputData.START_JUMPING)
+
+            // Handle Tower movement boost while jumping
+            if (mode == ScaffoldMode.TOWER && isJumping) {
+                handleTowerMotion(packet)
+            }
+
+            // Telly mode: brief jump trigger before placing while moving on ground
+            if (mode == ScaffoldMode.TELLEY &&
+                packet.inputData.contains(PlayerAuthInputData.VERTICAL_COLLISION) &&
+                moveVec != null && (abs(moveVec.x) > 0.02f || abs(moveVec.z) > 0.02f)
+            ) {
+                packet.inputData.add(PlayerAuthInputData.START_JUMPING)
+            }
+
+            if (now - lastPlaceTime < nextDelay) return
+
+            val slotAndItem = resolveBlockSlot() ?: return
+            val targetBlock = computeTargetBlock(pos, rot, moveVec)
+            val face = computeBestFace(pos, targetBlock, mode == ScaffoldMode.TOWER && isJumping)
+
+            // Avoid double-placing the exact same coordinate back-to-back within one cycle
+            if (targetBlock == lastPlacePos && now - lastPlaceTime < (nextDelay + 35L)) return
+
+            if (sneakEdge) {
+                packet.inputData.add(PlayerAuthInputData.SNEAKING)
+            }
+
+            val aim = computeAimRotation(rot, moveVec, isJumping)
+            if (rotate && rotationMode != RotationMode.NONE) {
+                lastTargetAim = aim
+                lastAimTime = now
+                val stepped = stepRotation(rot, aim)
+                currentAim = stepped
+                packet.rotation = Vector3f.from(stepped.x, stepped.y, packet.rotation.z)
+            }
+
+            val originalSlot = player.inventory.heldItemSlot.coerceIn(0, 8)
+            val switched = slotAndItem.first != originalSlot
+            if (switched) {
+                if (previousSlot == null) previousSlot = originalSlot
+                selectHotbarSlot(slotAndItem.first, slotAndItem.second)
+            }
+
+            placeBlockAt(
+                blockPos = targetBlock,
+                blockFace = face,
+                hotbarSlot = slotAndItem.first,
+                itemInHand = slotAndItem.second,
+                playerPos = pos
+            )
+
+            if (switched && switchBack) {
+                val restoreSlot = previousSlot ?: originalSlot
+                val restoreItem = player.inventory.content.getOrNull(restoreSlot) ?: ItemData.AIR
+                selectHotbarSlot(restoreSlot, restoreItem)
+                previousSlot = null
+            }
+
+            lastPlaceTime = now
+            lastPlacePos = targetBlock
+            nextDelay = computeNextDelay()
+        } catch (_: Throwable) {
+            // Guard against transient packet/inventory states during world transitions
+        }
+    }
+
+    private fun handleTowerMotion(packet: PlayerAuthInputPacket) {
+        val player = session.localPlayer
+        when (towerMode) {
+            TowerMode.MOTION -> {
+                val motionPacket = SetEntityMotionPacket().apply {
+                    runtimeEntityId = player.runtimeEntityId
+                    motion = Vector3f.from(player.motionX * 0.2f, towerBoost, player.motionZ * 0.2f)
+                }
+                session.clientBound(motionPacket)
+            }
+            TowerMode.JUMP -> {
+                packet.inputData.add(PlayerAuthInputData.START_JUMPING)
+            }
+            TowerMode.SLOW -> {
+                val motionPacket = SetEntityMotionPacket().apply {
+                    runtimeEntityId = player.runtimeEntityId
+                    motion = Vector3f.from(player.motionX * 0.1f, (towerBoost * 0.85f).coerceAtLeast(0.32f), player.motionZ * 0.1f)
+                }
+                session.clientBound(motionPacket)
+            }
+        }
+    }
+
+    private fun computeNextDelay(): Long {
+        val base = delayMs.coerceAtLeast(0)
+        val jitter = delayJitterMs.coerceAtLeast(0)
+        placeCounter++
+
+        return when (placePattern) {
+            PlacePattern.NORMAL -> {
+                val j = if (jitter > 0) Random.nextInt(-jitter, jitter + 1) else 0
+                (base + j).toLong().coerceAtLeast(0L)
+            }
+            PlacePattern.RANDOM -> {
+                val hi = (base + jitter).coerceAtLeast(base + 1)
+                val lo = (base - jitter).coerceAtLeast(0)
+                Random.nextInt(lo, hi + 1).toLong()
+            }
+            PlacePattern.BURST -> {
+                if (placeCounter % 4 == 0) {
+                    (base + jitter + 35).toLong().coerceAtLeast(40L)
+                } else {
+                    (base / 2).toLong().coerceAtLeast(10L)
                 }
             }
-            else -> Unit
+            PlacePattern.WAVE -> {
+                wavePhase = (wavePhase + 0.45) % (Math.PI * 2)
+                val t = sin(wavePhase) * 0.5 + 0.5
+                ((base - jitter).coerceAtLeast(0) + (jitter * 2 * t)).toLong().coerceAtLeast(0L)
+            }
         }
     }
 
-    private fun learnFromServer(packet: UpdateBlockPacket) {
-        val pos = packet.blockPosition ?: return
-        pending.remove(pos)
-        val isAir = packet.definition?.toString()?.lowercase()?.contains("air") ?: return
-        if (isAir) solid.remove(pos) else solid.add(pos)
-    }
-
-    private fun onInput(packet: PlayerAuthInputPacket) {
-        val eye = packet.position ?: return
-        val now = System.currentTimeMillis()
-
-        val feetX = eye.x
-        val feetY = eye.y - EYE_HEIGHT
-        val feetZ = eye.z
-        val tileX = floor(feetX).toInt()
-        val tileZ = floor(feetZ).toInt()
-        val groundY = floor(feetY - 0.01f).toInt()
-        val onGround = packet.inputData.contains(PlayerAuthInputData.VERTICAL_COLLISION)
-        val jumpHeld = packet.inputData.contains(PlayerAuthInputData.JUMP_DOWN)
-
-        if (onGround) {
-            lastGroundFeetY = feetY
-            // Learn the block we stand on, but only when the 0.6 wide hitbox is fully above it.
-            val fx = feetX - floor(feetX)
-            val fz = feetZ - floor(feetZ)
-            if ((fx in 0.3f..0.7f && fz in 0.3f..0.7f) || solid.isEmpty()) {
-                solid.add(Vector3i.from(tileX, groundY, tileZ))
-                lockedY = groundY
-            }
-        }
-        if (solid.size > 2048) solid.clear()
-        pending.entries.removeAll { now - it.value > PENDING_MS }
-
-        val fallen = if (!onGround && !lastGroundFeetY.isNaN()) lastGroundFeetY - feetY else 0f
-        val clutching = !onGround && fallen >= clutchFallDist
-        val towering = towerMode != TowerMode.OFF && jumpHeld &&
-                !(fallDistanceCheck && fallen > TOWER_MAX_FALL)
-
-        if (towering && !allowMovement) stopMovement(packet)
-        if (hud) updateHud(now) else clearHud()
-
-        // Height of the blocks we place.
-        val level = when {
-            clutching || towering || !lockY -> groundY
-            else -> lockedY ?: groundY
+    private fun computeTargetBlock(pos: Vector3f, rot: Vector3f, moveVec: Vector3f?): Vector3i {
+        val baseY = when (mode) {
+            ScaffoldMode.KEEP_Y -> keepYLevel ?: (floor(pos.y).toInt() + yOffset)
+            ScaffoldMode.TOWER -> floor(pos.y).toInt() - 1
+            ScaffoldMode.NORMAL, ScaffoldMode.EXPAND, ScaffoldMode.TELLEY, ScaffoldMode.DIAGONAL ->
+                floor(pos.y).toInt() + yOffset
         }
 
-        // How many blocks this tick, and is the delay satisfied?
-        var count = if (clutching) clutchPlaces else places
-        if (randomizePlaces && !clutching) {
-            count = Random.nextInt((places - placesRange).coerceAtLeast(1), places + placesRange + 1)
+        if (mode == ScaffoldMode.EXPAND && expandBlocks > 0) {
+            val yawRad = Math.toRadians(rot.y.toDouble())
+            val dirX = -sin(yawRad)
+            val dirZ = cos(yawRad)
+            val ex = floor(pos.x + dirX * expandBlocks).toInt()
+            val ez = floor(pos.z + dirZ * expandBlocks).toInt()
+            return Vector3i.from(ex, baseY, ez)
         }
-        if (!delayElapsed(now, towering, clutching)) return
 
-        val moving = movementStep(packet)
-        val targets = buildTargets(tileX, level, tileZ, moving, towering, clutching, groundY, feetY, now)
-
-        var placed = 0
-        for (target in targets) {
-            if (placed >= count) break
-            if (target in solid || target in pending) continue
-            if (avoidUnderplace && target.y < groundY - 1) continue
-            if (distance(target, feetX, feetY, feetZ) > rangeValue) continue
-            val support = findSupport(target) ?: continue
-            val slot = pickSlot() ?: break
-
-            if (flickMode != FlickMode.NONE) {
-                val yaw = packet.rotation?.y ?: session.localPlayer.rotationYaw
-                packet.rotation = Vector3f.from(ROTATION_PITCH, yaw, yaw)
-            }
-            if (place(support.first, support.second, slot, Vector3f.from(eye.x, eye.y, eye.z))) {
-                solid.add(target)
-                pending[target] = now
-                lastFace = support.second
-                placed++
+        if (mode == ScaffoldMode.DIAGONAL && moveVec != null) {
+            val len = kotlin.math.sqrt((moveVec.x * moveVec.x + moveVec.z * moveVec.z).toDouble())
+            if (len > 0.02) {
+                val dx = moveVec.x / len
+                val dz = moveVec.z / len
+                val ex = floor(pos.x + dx * 0.65).toInt()
+                val ez = floor(pos.z + dz * 0.65).toInt()
+                return Vector3i.from(ex, baseY, ez)
             }
         }
 
-        if (placed > 0) {
-            lastPlace = now
-            if (switchMode == SwitchMode.FAKE) restoreSlot()
-        } else if (flickMode == FlickMode.NORMAL && targets.isNotEmpty()) {
-            // Keep looking down while bridging even on ticks without a block.
-            val yaw = packet.rotation?.y ?: session.localPlayer.rotationYaw
-            packet.rotation = Vector3f.from(ROTATION_PITCH, yaw, yaw)
+        return Vector3i.from(floor(pos.x).toInt(), baseY, floor(pos.z).toInt())
+    }
+
+    private fun computeBestFace(playerPos: Vector3f, targetBlock: Vector3i, towering: Boolean): Int {
+        if (towering) return 1 // Top face
+        val dx = playerPos.x - (targetBlock.x + 0.5f)
+        val dz = playerPos.z - (targetBlock.z + 0.5f)
+        return when {
+            abs(dx) < 0.35f && abs(dz) < 0.35f -> 1 // Up
+            abs(dx) > abs(dz) -> if (dx > 0f) 5 else 4 // East / West
+            else -> if (dz > 0f) 3 else 2 // South / North
         }
     }
 
-    // ---- timing --------------------------------------------------------------------------
-
-    private fun delayElapsed(now: Long, towering: Boolean, clutching: Boolean): Boolean {
-        if (clutching && fastClutch) return true
-
-        // New bridge: optional random pause before the very first block.
-        if (firstEvent) {
-            if (now - lastPlace > BRIDGE_IDLE_MS) {
-                bridgeStart = now
-                firstEventWait = Random.nextLong(60L, 141L)
+    private fun computeAimRotation(rot: Vector3f, moveVec: Vector3f?, isJumping: Boolean): Vector3f {
+        val yaw = when {
+            rotationMode == RotationMode.BACKWARD -> wrapAngle180(rot.y + 180f)
+            moveVec != null && (abs(moveVec.x) > 0.02f || abs(moveVec.z) > 0.02f) -> {
+                val moveYaw = Math.toDegrees(atan2(-moveVec.x.toDouble(), moveVec.z.toDouble())).toFloat()
+                wrapAngle180(moveYaw + 180f)
             }
-            if (now - bridgeStart < firstEventWait) return false
+            else -> wrapAngle180(rot.y + 180f)
         }
-
-        if (!placeDelay) return true
-        var wait = (if (lastFace != -1 && sameFaceLikely()) altDelayMs else placeDelayMs).toFloat()
-        if (towering) wait /= towerSpeed
-        return now - lastPlace >= wait
+        val pitch = when {
+            mode == ScaffoldMode.TOWER && isJumping -> 89f
+            mode == ScaffoldMode.TELLEY -> 81f
+            else -> 78f
+        }
+        return Vector3f.from(pitch, yaw, 0f)
     }
 
-    /** Placing again against the face we used last (bridging in a straight line). */
-    private fun sameFaceLikely() = lastFace in 2..5
+    private fun stepRotation(fallback: Vector3f, target: Vector3f): Vector3f {
+        val base = currentAim ?: fallback
+        var nextYaw = target.y
+        var nextPitch = target.x
+        val maxStep = rotationSpeed.coerceIn(5f, 180f)
 
-    // ---- targets -------------------------------------------------------------------------
-
-    /** (stepX, stepZ, diagonal) of the movement, (0,0,false) when standing still. */
-    private fun movementStep(packet: PlayerAuthInputPacket): Triple<Int, Int, Boolean> {
-        val d = packet.delta ?: return Triple(0, 0, false)
-        val ax = abs(d.x)
-        val az = abs(d.z)
-        if (ax < 0.01f && az < 0.01f) return Triple(0, 0, false)
-        val sx = if (ax > 0.01f) (if (d.x > 0) 1 else -1) else 0
-        val sz = if (az > 0.01f) (if (d.z > 0) 1 else -1) else 0
-        val diagonal = min(ax, az) > 0.4f * max(ax, az)
-        return if (diagonal) Triple(sx, sz, true)
-        else if (ax >= az) Triple(sx, 0, false) else Triple(0, sz, false)
-    }
-
-    private fun buildTargets(
-        tileX: Int, level: Int, tileZ: Int,
-        moving: Triple<Int, Int, Boolean>,
-        towering: Boolean, clutching: Boolean,
-        groundY: Int, feetY: Float, now: Long
-    ): List<Vector3i> {
-        val (stepX, stepZ, diagonal) = moving
-        val out = ArrayList<Vector3i>()
-        out += Vector3i.from(tileX, level, tileZ)
-
-        if (towering && towerMode == TowerMode.FAKE && feetY - groundY > 1.2f) {
-            // FAKE tower: already queue the block that will be needed next.
-            out += Vector3i.from(tileX, groundY + 1, tileZ)
-        }
-
-        if (stepX != 0 || stepZ != 0) {
-            val dirX = if (placement == Placement.BACKWARDS) -stepX else stepX
-            val dirZ = if (placement == Placement.BACKWARDS) -stepZ else stepZ
-            if (diagonal && diagonalBypass) {
-                out += Vector3i.from(tileX + dirX, level, tileZ)
-                out += Vector3i.from(tileX, level, tileZ + dirZ)
+        when (rotationMode) {
+            RotationMode.NONE -> return fallback
+            RotationMode.SILENT, RotationMode.BACKWARD -> {
+                // Direct silent aim
             }
-            if (placement != Placement.NORMAL) {
-                for (i in 1..extend) out += Vector3i.from(tileX + dirX * i, level, tileZ + dirZ * i)
+            RotationMode.SMOOTH -> {
+                val dy = wrapAngle180(target.y - base.y)
+                val dp = target.x - base.x
+                nextYaw = base.y + (dy * 0.45f).coerceIn(-maxStep, maxStep)
+                nextPitch = (base.x + (dp * 0.45f).coerceIn(-maxStep, maxStep)).coerceIn(-90f, 90f)
+            }
+            RotationMode.LINEAR -> {
+                val dy = wrapAngle180(target.y - base.y)
+                val dp = target.x - base.x
+                nextYaw = base.y + dy.coerceIn(-maxStep, maxStep)
+                nextPitch = (base.x + dp.coerceIn(-maxStep, maxStep)).coerceIn(-90f, 90f)
             }
         }
 
-        // Side tiles: they give the main tile a support on the next tick (diagonal gaps).
-        out += Vector3i.from(tileX + 1, level, tileZ)
-        out += Vector3i.from(tileX - 1, level, tileZ)
-        out += Vector3i.from(tileX, level, tileZ + 1)
-        out += Vector3i.from(tileX, level, tileZ - 1)
-
-        if (clutching) {
-            for (dx in -2..2) for (dz in -2..2) {
-                if (abs(dx) + abs(dz) > 1) out += Vector3i.from(tileX + dx, level, tileZ + dz)
-            }
+        if (rotationJitter > 0f) {
+            nextYaw += (Random.nextFloat() - 0.5f) * rotationJitter * 2f
+            nextPitch = (nextPitch + (Random.nextFloat() - 0.5f) * rotationJitter * 2f).coerceIn(-90f, 90f)
         }
-        return out
+
+        if (gcdFix) {
+            val gcd = 0.15f
+            val dy = wrapAngle180(nextYaw - base.y)
+            val dp = nextPitch - base.x
+            nextYaw = base.y + (dy / gcd).roundToInt() * gcd
+            nextPitch = (base.x + (dp / gcd).roundToInt() * gcd).coerceIn(-90f, 90f)
+        }
+
+        return Vector3f.from(nextPitch, nextYaw, 0f)
     }
 
-    private fun distance(t: Vector3i, x: Float, y: Float, z: Float): Float {
-        val dx = t.x + 0.5f - x
-        val dy = t.y + 0.5f - y
-        val dz = t.z + 0.5f - z
-        return sqrt(dx * dx + dy * dy + dz * dz)
-    }
+    private fun resolveBlockSlot(): Pair<Int, ItemData>? {
+        val inv = session.localPlayer.inventory
+        val heldSlot = inv.heldItemSlot.coerceIn(0, 8)
+        val heldItem = inv.hand
+        if (isPlaceableItem(heldItem)) {
+            return heldSlot to heldItem
+        }
+        if (!autoSelect) return null
 
-    private fun stopMovement(packet: PlayerAuthInputPacket) {
-        packet.motion = Vector2f.ZERO
-        packet.rawMoveVector = Vector2f.ZERO
-        packet.analogMoveVector = Vector2f.ZERO
-        packet.inputData.remove(PlayerAuthInputData.UP)
-        packet.inputData.remove(PlayerAuthInputData.DOWN)
-        packet.inputData.remove(PlayerAuthInputData.LEFT)
-        packet.inputData.remove(PlayerAuthInputData.RIGHT)
-        packet.inputData.remove(PlayerAuthInputData.UP_LEFT)
-        packet.inputData.remove(PlayerAuthInputData.UP_RIGHT)
-    }
-
-    // ---- support / slots -----------------------------------------------------------------
-
-    /** (support block, face to click) for a remembered solid neighbour of [target]. */
-    private fun findSupport(target: Vector3i): Pair<Vector3i, Int>? {
-        for ((dx, dy, dz, face) in NEIGHBOURS) {
-            val n = Vector3i.from(target.x + dx, target.y + dy, target.z + dz)
-            if (n in solid) return n to face
+        for (slot in 0..8) {
+            val item = inv.content.getOrNull(slot) ?: continue
+            if (isPlaceableItem(item)) {
+                return slot to item
+            }
         }
         return null
     }
 
-    private fun blockSlots(): List<Int> {
-        val inv = session.localPlayer.inventory
-        return (0..8).filter { isBlock(inv.content[it]) }
+    private fun restorePreviousSlotIfNeeded() {
+        val slot = previousSlot ?: return
+        if (!isSessionCreated) return
+        try {
+            val item = session.localPlayer.inventory.content.getOrNull(slot) ?: ItemData.AIR
+            selectHotbarSlot(slot, item)
+        } catch (_: Throwable) {}
     }
 
-    private fun pickSlot(): Int? {
-        val slots = blockSlots()
-        if (slots.isEmpty()) return null
-        val inv = session.localPlayer.inventory
-        return when (switchPrio) {
-            SwitchPrio.FIRST -> slots.first()
-            SwitchPrio.HIGHEST -> slots.maxByOrNull { inv.content[it].count }
-        }
+    private fun isPlaceableItem(item: ItemData): Boolean {
+        if (item === ItemData.AIR) return false
+        return item.count > 0
     }
 
-    private fun isBlock(item: ItemData): Boolean =
-        !item.isNull && item.count > 0 && item.blockDefinition != null
-
-    // ---- sending -------------------------------------------------------------------------
-
-    private fun place(support: Vector3i, face: Int, slot: Int, playerPos: Vector3f): Boolean {
-        val item = session.localPlayer.inventory.content[slot]
-        if (!isBlock(item)) return false
-
-        if (slot != serverSlot) equip(slot)
-
-        session.serverBound(InventoryTransactionPacket().apply {
-            transactionType = InventoryTransactionType.ITEM_USE
-            actionType = 0 // CLICK_BLOCK
-            blockPosition = support
-            blockFace = face
-            hotbarSlot = slot
-            itemInHand = item
-            playerPosition = playerPos
-            clickPosition = clickOffset(face)
-            headPosition = playerPos
-            blockDefinition = item.blockDefinition
-            triggerType = ItemUseTransaction.TriggerType.PLAYER_INPUT
-            clientInteractPrediction = ItemUseTransaction.PredictedResult.SUCCESS
-        })
-        session.localPlayer.swing()
-        return true
-    }
-
-    private fun equip(slot: Int) {
-        val item = session.localPlayer.inventory.content[slot]
-        session.serverBound(MobEquipmentPacket().apply {
+    private fun selectHotbarSlot(slot: Int, item: ItemData) {
+        val equip = MobEquipmentPacket().apply {
             runtimeEntityId = session.localPlayer.runtimeEntityId
             this.item = item
             inventorySlot = slot
             hotbarSlot = slot
             containerId = 0
-        })
-        serverSlot = slot
-    }
-
-    /** Put the server back on the slot the player really holds. */
-    private fun restoreSlot() {
-        if (!isSessionCreated) return
-        val held = session.localPlayer.inventory.heldItemSlot
-        if (held in 0..8 && serverSlot != held) equip(held)
-    }
-
-    /** Where on the clicked face the click lands (0..1 on each axis). */
-    private fun clickOffset(face: Int): Vector3f {
-        fun spread(): Float = when (clickPosition) {
-            ClickPosition.CENTER -> 0.5f
-            ClickPosition.RANDOM -> Random.nextFloat()
-            ClickPosition.BEDROCK -> 0.15f + Random.nextFloat() * 0.7f
         }
-        return when (face) {
-            0 -> Vector3f.from(spread(), 0f, spread())
-            1 -> Vector3f.from(spread(), 1f, spread())
-            2 -> Vector3f.from(spread(), spread(), 0f)
-            3 -> Vector3f.from(spread(), spread(), 1f)
-            4 -> Vector3f.from(0f, spread(), spread())
-            else -> Vector3f.from(1f, spread(), spread())
-        }
+        session.serverBound(equip)
     }
 
-    // ---- hud -----------------------------------------------------------------------------
+    private fun placeBlockAt(
+        blockPos: Vector3i,
+        blockFace: Int,
+        hotbarSlot: Int,
+        itemInHand: ItemData,
+        playerPos: Vector3f
+    ) {
+        val clickPos = if (clickJitter) {
+            Vector3f.from(
+                0.25f + Random.nextFloat() * 0.5f,
+                if (blockFace == 1) 1.0f else 0.25f + Random.nextFloat() * 0.5f,
+                0.25f + Random.nextFloat() * 0.5f
+            )
+        } else {
+            Vector3f.from(0.5f, 1.0f, 0.5f)
+        }
 
-    private fun updateHud(now: Long) {
-        if (now - lastHudTime < 300L) return
-        lastHudTime = now
-        val inv = session.localPlayer.inventory
-        val total = blockSlots().sumOf { inv.content[it].count }
-        val bold = if (boldCounter) "§l" else ""
-        val text = when (hudStyle) {
-            HudStyle.SIMPLE -> "§bBlocks: §f$bold$total"
-            HudStyle.AEOLUS -> {
-                val color = if (total > 32) "§a" else if (total > 10) "§e" else "§c"
-                "$color$bold$total §7blocks left"
+        val tx = InventoryTransactionPacket().apply {
+            transactionType = InventoryTransactionType.ITEM_USE
+            actionType = 0
+            this.blockPosition = blockPos
+            this.blockFace = blockFace
+            this.hotbarSlot = hotbarSlot
+            this.itemInHand = itemInHand
+            this.playerPosition = playerPos
+            this.clickPosition = clickPos
+        }
+        session.serverBound(tx)
+
+        if (swing) {
+            val animate = AnimatePacket().apply {
+                action = AnimatePacket.Action.SWING_ARM
+                runtimeEntityId = session.localPlayer.runtimeEntityId
             }
+            session.serverBound(animate)
+            session.clientBound(animate)
         }
-        hudShown = true
-        ActionBarManager.updateModule("scaffold", text)
-        ActionBarManager.display(session)
     }
 
-    private data class Neighbour(val dx: Int, val dy: Int, val dz: Int, val face: Int)
+    private fun wrapAngle180(angle: Float): Float {
+        var a = angle % 360f
+        if (a > 180f) a -= 360f
+        if (a < -180f) a += 360f
+        return a
+    }
 
-    companion object {
-        private const val EYE_HEIGHT = 1.62f
-        private const val ROTATION_PITCH = 80f
-        private const val PENDING_MS = 1500L
-        private const val TOWER_MAX_FALL = 1.5f
-        private const val BRIDGE_IDLE_MS = 600L
+    enum class ScaffoldMode {
+        NORMAL,
+        EXPAND,
+        TOWER,
+        KEEP_Y,
+        TELLEY,
+        DIAGONAL
+    }
 
-        // neighbour offset (from target) -> face to click on that neighbour
-        private val NEIGHBOURS = listOf(
-            Neighbour(0, -1, 0, 1),
-            Neighbour(1, 0, 0, 4),
-            Neighbour(-1, 0, 0, 5),
-            Neighbour(0, 0, 1, 2),
-            Neighbour(0, 0, -1, 3),
-        )
+    enum class PlacePattern {
+        NORMAL,
+        RANDOM,
+        BURST,
+        WAVE
+    }
+
+    enum class TowerMode {
+        MOTION,
+        JUMP,
+        SLOW
+    }
+
+    enum class RotationMode {
+        NONE,
+        SILENT,
+        SMOOTH,
+        LINEAR,
+        BACKWARD
     }
 }
