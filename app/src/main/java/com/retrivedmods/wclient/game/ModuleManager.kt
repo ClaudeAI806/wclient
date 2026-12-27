@@ -18,6 +18,7 @@ import com.retrivedmods.wclient.game.module.combat.AutoCritsModule
 import com.retrivedmods.wclient.game.module.combat.TriggerBotModule
 import com.retrivedmods.wclient.game.module.combat.VelocityModule
 import com.retrivedmods.wclient.game.module.combat.WAuraModule
+import com.retrivedmods.wclient.game.module.combat.SmartAuraModule
 import com.retrivedmods.wclient.game.module.combat.AutoFightModule
 import com.retrivedmods.wclient.game.module.combat.AutoHvHModule
 import com.retrivedmods.wclient.game.module.combat.AutoTotemModule
@@ -100,6 +101,7 @@ object ModuleManager {
         with(_modules) {
             // Combat
             add(WAuraModule())
+            add(SmartAuraModule())
             add(HotbarSwitcherModule())
             add(KillauraModule())
             add(AimbotModule())
