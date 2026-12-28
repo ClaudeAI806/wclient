@@ -4,8 +4,8 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockCodec
 
 object CodecRegistry {
 
-    const val MIN_SUPPORTED_PROTOCOL = 2168
-    const val MIN_SUPPORTED_VERSION = "1.26.40"
+    const val MIN_SUPPORTED_PROTOCOL = 2225
+    const val MIN_SUPPORTED_VERSION = "1.26.60"
 
     private val codecMap = mutableMapOf<Int, BedrockCodec>()
     private val minecraftVersionMap = mutableMapOf<String, Int>()
