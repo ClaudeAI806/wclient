@@ -4,7 +4,7 @@ import android.content.Context
 import org.cloudburstmc.nbt.NBTInputStream
 import org.cloudburstmc.nbt.NbtList
 import org.cloudburstmc.nbt.NbtMap
-import org.cloudburstmc.protocol.bedrock.definition.DefinitionRegistry
+import org.cloudburstmc.protocol.common.DefinitionRegistry
 import java.io.DataInputStream
 import java.util.zip.GZIPInputStream
 
@@ -23,7 +23,7 @@ class BlockMapping(
     }
 
     override fun isRegistered(definition: org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition): Boolean {
-        return definition is UnknownBlockDefinition || getDefinition(definition.runtimeId()) == definition
+        return definition is UnknownBlockDefinition || getDefinition(definition.runtimeId) == definition
     }
 
     companion object {

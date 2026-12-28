@@ -3,11 +3,11 @@ package com.retrivedmods.wclient.game.registry
 open class ItemDefinition(private val runtimeId: Int, private val identifier: String) :
     org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition {
 
-    override fun runtimeId() = runtimeId
+    override fun getRuntimeId() = runtimeId
 
-    override fun identifier() = identifier
+    override fun getIdentifier() = identifier
 
-    override fun componentBased() = false
+    override fun isComponentBased() = false
 
     override fun toString(): String {
         return identifier

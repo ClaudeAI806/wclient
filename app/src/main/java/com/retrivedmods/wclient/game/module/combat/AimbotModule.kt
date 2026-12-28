@@ -175,7 +175,7 @@ class AimbotModule : Module("aimbot", ModuleCategory.Combat) {
     }
 
     private fun isHoldingWeapon(): Boolean {
-        val id = session.localPlayer.inventory.hand.definition?.identifier()?.lowercase() ?: return false
+        val id = session.localPlayer.inventory.hand.definition?.identifier?.lowercase() ?: return false
         return id.endsWith("_sword") ||
                 id.endsWith("_axe") ||
                 id == "minecraft:mace" ||

@@ -86,10 +86,10 @@ class SpammerModule : Module("Spammer", ModuleCategory.Misc) {
         val textPacket = TextPacket()
         textPacket.type = TextPacket.Type.CHAT
         textPacket.sourceName = ""
-        textPacket.message = messageToSend
+        textPacket.setMessage(messageToSend)
         textPacket.xuid = ""
         textPacket.platformChatId = ""
-        textPacket.setNeedsTranslation(false)
+        textPacket.needsTranslation = false
 
         session.serverBound(textPacket)
 

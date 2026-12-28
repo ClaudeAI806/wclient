@@ -11,10 +11,10 @@ import com.retrivedmods.wclient.game.world.Level
 import com.retrivedmods.wrelay.WRelaySession
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket
-import org.cloudburstmc.protocol.bedrock.packet.ItemRegistryPacket
+import org.cloudburstmc.protocol.bedrock.packet.ItemComponentPacket
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket
 import org.cloudburstmc.protocol.bedrock.packet.TextPacket
-import org.cloudburstmc.protocol.bedrock.definition.SimpleDefinitionRegistry
+import org.cloudburstmc.protocol.common.SimpleDefinitionRegistry
 
 @Suppress("MemberVisibilityCanBePrivate")
 class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
@@ -74,7 +74,7 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
                 }
             }
 
-            is ItemRegistryPacket -> {
+            is ItemComponentPacket -> {
                 try {
                     val itemDefinitions = SimpleDefinitionRegistry.builder<ItemDefinition>()
                         .addAll(packet.items)
@@ -83,24 +83,15 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
                     wRelaySession.server.peer.codecHelper.itemDefinitions = itemDefinitions
                     wRelaySession.client?.peer?.codecHelper?.itemDefinitions = itemDefinitions
 
-                    Log.i("GameSession", "Successfully updated codecHelper from ItemRegistryPacket: ${packet.items.size} items")
+                    Log.i("GameSession", "Successfully updated codecHelper from ItemComponentPacket: ${packet.items.size} items")
                 } catch (e: Exception) {
-                    Log.e("GameSession", "Failed to update codecHelper from ItemRegistryPacket", e)
+                    Log.e("GameSession", "Failed to update codecHelper from ItemComponentPacket", e)
                 }
             }
         }
 
-        // A packet this client cannot digest must never stop the other modules or the forwarding.
-        try {
-            localPlayer.onPacketBound(packet)
-        } catch (t: Throwable) {
-            Log.e("GameSession", "localPlayer failed on ${packet.javaClass.simpleName}", t)
-        }
-        try {
-            level.onPacketBound(packet)
-        } catch (t: Throwable) {
-            Log.e("GameSession", "level failed on ${packet.javaClass.simpleName}", t)
-        }
+        localPlayer.onPacketBound(packet)
+        level.onPacketBound(packet)
 
         val interceptablePacket = InterceptablePacket(packet)
 
@@ -109,12 +100,7 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
             if (!module.isSessionCreated) {
                 module.session = this
             }
-            try {
-                module.beforePacketBound(interceptablePacket)
-                module.failureCount = 0
-            } catch (t: Throwable) {
-                ModuleManager.reportFailure(module, t)
-            }
+            module.beforePacketBound(interceptablePacket)
             if (interceptablePacket.isIntercepted) {
                 return true
             }
@@ -125,11 +111,7 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
 
     override fun afterPacketBound(packet: BedrockPacket) {
         for (module in ModuleManager.modules) {
-            try {
-                module.afterPacketBound(packet)
-            } catch (t: Throwable) {
-                ModuleManager.reportFailure(module, t)
-            }
+            module.afterPacketBound(packet)
         }
     }
 
@@ -139,11 +121,7 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
         startGameReceived = false
 
         for (module in ModuleManager.modules) {
-            try {
-                module.onDisconnect(reason)
-            } catch (t: Throwable) {
-                Log.e("GameSession", "onDisconnect failed for ${module.name}", t)
-            }
+            module.onDisconnect(reason)
         }
     }
 
@@ -151,10 +129,10 @@ class GameSession(val wRelaySession: WRelaySession) : ComposedPacketHandler {
         val textPacket = TextPacket()
         textPacket.type = type
         textPacket.sourceName = ""
-        textPacket.message = message
+        textPacket.setMessage(message)
         textPacket.xuid = ""
         textPacket.platformChatId = ""
-        textPacket.filteredMessage = ""
+        textPacket.setFilteredMessage("")
         clientBound(textPacket)
     }
 

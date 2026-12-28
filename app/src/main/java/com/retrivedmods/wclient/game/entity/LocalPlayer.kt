@@ -58,7 +58,7 @@ class LocalPlayer(val session: GameSession) : Player(0L, 0L, UUID.randomUUID(), 
             packet.authoritativeMovementMode = AuthoritativeMovementMode.SERVER
             inventoriesServerAuthoritative = packet.isInventoriesServerAuthoritative
             blockBreakServerAuthoritative = packet.isServerAuthoritativeBlockBreaking
-            soundServerAuthoritative = packet.networkPermissions.serverAuthSounds()
+            soundServerAuthoritative = packet.networkPermissions.isServerAuthSounds
 
             reset()
         }
@@ -106,8 +106,8 @@ class LocalPlayer(val session: GameSession) : Player(0L, 0L, UUID.randomUUID(), 
         session.clientBound(levelSoundEventPacket)
     }
 
-    fun attack(entity: Entity, doSwing: Boolean = true, clickPosition: Vector3f = Vector3f.ZERO) {
-        if (doSwing) swing()
+    fun attack(entity: Entity) {
+        swing()
 
         val inventoryTransactionPacket = InventoryTransactionPacket()
         inventoryTransactionPacket.transactionType = InventoryTransactionType.ITEM_USE_ON_ENTITY
@@ -116,7 +116,7 @@ class LocalPlayer(val session: GameSession) : Player(0L, 0L, UUID.randomUUID(), 
         inventoryTransactionPacket.hotbarSlot = inventory.heldItemSlot
         inventoryTransactionPacket.itemInHand = inventory.hand
         inventoryTransactionPacket.playerPosition = vec3Position
-        inventoryTransactionPacket.clickPosition = clickPosition
+        inventoryTransactionPacket.clickPosition = Vector3f.ZERO
 
         session.serverBound(inventoryTransactionPacket)
     }

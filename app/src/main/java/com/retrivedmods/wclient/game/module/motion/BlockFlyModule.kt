@@ -108,7 +108,7 @@ class BlockFlyModule : Module("block_fly", ModuleCategory.Motion) {
     private fun resolveFakeBlockDefinition(): BlockDefinition? {
         val inv = session.localPlayer.inventory
         val hand = inv.hand
-        if (hand !== ItemData.AIR && hand.blockDefinition != null && (hand.blockDefinition?.runtimeId() ?: 0) != 0) {
+        if (hand !== ItemData.AIR && hand.blockDefinition != null && (hand.blockDefinition?.runtimeId ?: 0) != 0) {
             cachedBlockDef = hand.blockDefinition
             return cachedBlockDef
         }
@@ -118,7 +118,7 @@ class BlockFlyModule : Module("block_fly", ModuleCategory.Motion) {
         for (slot in 0..8) {
             val item = inv.content.getOrNull(slot) ?: continue
             val def = item.blockDefinition
-            if (def != null && def.runtimeId() != 0) {
+            if (def != null && def.runtimeId != 0) {
                 cachedBlockDef = def
                 return def
             }
