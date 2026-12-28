@@ -20,21 +20,7 @@ class AutoCodecPacketListener(
     companion object {
 
         private fun fetchCodecForProtocol(protocolVersion: Int): BedrockCodec {
-            var codec = CodecRegistry.getClosestCodec(protocolVersion)
-
-            // Hotfix releases (for example 26.31 - 26.33) can carry their own protocol number while
-            // the packet layout is the one of the feature release before them. In that case reuse the
-            // closest older codec but announce the protocol number the client really uses, otherwise
-            // the real server would refuse us as "outdated".
-            val gap = protocolVersion - codec.protocolVersion
-            if (gap in 1..MAX_HOTFIX_GAP) {
-                println("Protocol $protocolVersion is not registered, deriving it from ${codec.protocolVersion} (${codec.minecraftVersion})")
-                codec = codec.toBuilder()
-                    .protocolVersion(protocolVersion)
-                    .build()
-            } else if (gap != 0) {
-                println("WARNING: client protocol $protocolVersion is not supported, falling back to ${codec.protocolVersion} (${codec.minecraftVersion})")
-            }
+            val codec = CodecRegistry.getClosestCodec(protocolVersion)
 
             val minecraftVersion = CodecRegistry.getMinecraftVersion(codec.protocolVersion)
             val supportedVersions = VersionDetector.getSupportedVersionsForProtocol(codec.protocolVersion)
@@ -52,23 +38,11 @@ class AutoCodecPacketListener(
             return codec
         }
 
-        /** How far above a known codec a protocol may be and still count as a hotfix of it. */
-        private const val MAX_HOTFIX_GAP = 50
-
-        /** The inventory serializer override was written for (and only tested on) protocols up to 898. */
-        private const val PATCH_MAX_PROTOCOL = 898
-
-    }
-
-    /** The client data JWT carries "GameVersion": "1.26.44" in its payload. */
-    private fun readGameVersion(clientJwt: String?): String? {
-        val payload = clientJwt?.split('.')?.getOrNull(1) ?: return null
-        val json = String(java.util.Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)
-        return Regex("\"GameVersion\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1)
     }
 
     private fun patchCodecIfNeeded(codec: BedrockCodec): BedrockCodec {
-        return if (patchCodec && codec.protocolVersion in 730..PATCH_MAX_PROTOCOL) {
+        // Do NOT force legacy v729 inventory serializers on 1.26.40+ (protocol 2168+)
+        return if (patchCodec && codec.protocolVersion in 730..898) {
             codec.toBuilder()
                 .updateSerializer(InventoryContentPacket::class.java, InventoryContentSerializer_v729.INSTANCE)
                 .updateSerializer(InventorySlotPacket::class.java, InventorySlotSerializer_v729.INSTANCE)
@@ -79,23 +53,18 @@ class AutoCodecPacketListener(
     }
 
     override fun beforeClientBound(packet: BedrockPacket): Boolean {
-        if (packet is LoginPacket) {
-            try {
-                val current = wRelaySession.server.codec
-                val gameVersion = readGameVersion(packet.clientJwt)
-                val better = CodecRegistry.getCodecForGameVersion(current.protocolVersion, gameVersion)
-                if (better != null && better.minecraftVersion != current.minecraftVersion) {
-                    println("Game version $gameVersion: switching codec ${current.minecraftVersion} -> ${better.minecraftVersion}")
-                    wRelaySession.server.codec = better
-                }
-            } catch (e: Exception) {
-                println("Could not read the client game version: ${e.message}")
-            }
-            return false
-        }
         if (packet is RequestNetworkSettingsPacket) {
             try {
                 val protocolVersion = packet.protocolVersion
+
+                // Strict 1.26.40+ gate: reject older clients (e.g. 1.26.30 / 1.21.132) with Update Required
+                if (!CodecRegistry.isProtocolSupported(protocolVersion)) {
+                    val message = "Update required! WClient supports Minecraft Bedrock ${CodecRegistry.MIN_SUPPORTED_VERSION}+ only. (Your protocol: $protocolVersion, required: ${CodecRegistry.MIN_SUPPORTED_PROTOCOL}+)"
+                    println("Rejected outdated client: $message")
+                    wRelaySession.server.disconnect(message)
+                    return true
+                }
+
                 val bedrockCodec = patchCodecIfNeeded(fetchCodecForProtocol(protocolVersion))
                 println("Using bedrock codec: ${bedrockCodec.protocolVersion} for client protocol: $protocolVersion")
 

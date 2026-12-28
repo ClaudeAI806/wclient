@@ -23,15 +23,16 @@ dependencies {
     implementation(libs.jose4j)
     implementation(libs.jackson.databind)
     implementation(libs.kotlinx.coroutines.core)
-    
+
     // Use api to expose these to the app module
     api(libs.minecraft.auth)
     api(project(":relay:Network:transport-raknet"))
-    api(project(":relay:Protocol:bedrock-codec"))
-    api(project(":relay:Protocol:bedrock-connection"))
-    api(project(":relay:Protocol:common"))
+    // Replaced vendored v898 protocol modules with latest CloudburstMC Protocol (1.26.40+ codecs)
+    api("org.cloudburstmc.protocol:bedrock-connection:3.0.0.Beta14-SNAPSHOT") {
+        exclude(group = "org.cloudburstmc.netty", module = "netty-transport-raknet")
+    }
     api(libs.bundles.netty)
-    
+
     testImplementation(kotlin("test"))
 }
 
