@@ -3,7 +3,6 @@ package com.retrivedmods.wrelay.listener
 import com.retrivedmods.wrelay.WRelaySession
 import com.retrivedmods.wrelay.util.AuthUtils
 import com.retrivedmods.wrelay.util.refresh
-import net.kyori.adventure.text.Component
 import net.raphimc.minecraftauth.step.bedrock.session.StepFullBedrockSession
 import org.cloudburstmc.protocol.bedrock.data.PacketCompressionAlgorithm
 import org.cloudburstmc.protocol.bedrock.data.auth.AuthType

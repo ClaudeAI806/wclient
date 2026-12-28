@@ -2,7 +2,6 @@ package com.retrivedmods.wrelay
 
 import com.retrivedmods.wrelay.listener.WRelayPacketListener
 import io.netty.util.internal.PlatformDependent
-import net.kyori.adventure.text.Component
 import org.cloudburstmc.protocol.bedrock.BedrockClientSession
 import org.cloudburstmc.protocol.bedrock.BedrockPeer
 import org.cloudburstmc.protocol.bedrock.BedrockServerSession
@@ -31,10 +30,9 @@ class WRelaySession internal constructor(
                     it.peer.codecHelper.cameraPresetDefinitions = server.peer.codecHelper.cameraPresetDefinitions
                     it.peer.codecHelper.encodingSettings = server.peer.codecHelper.encodingSettings
 
+                    var pair: Pair<BedrockPacket, Boolean>
                     var processedCount = 0
-                    while (true) {
-                        // poll() returns null when the queue is empty; that must end the loop, not throw.
-                        val pair: Pair<BedrockPacket, Boolean> = packetQueue.poll() ?: break
+                    while (packetQueue.poll().also { packetPair -> pair = packetPair } != null) {
                         try {
                             if (pair.second) {
                                 it.sendPacketImmediately(pair.first)
@@ -115,7 +113,7 @@ class WRelaySession internal constructor(
 
         init {
             packetHandler = object : BedrockPacketHandler {
-                override fun onDisconnect(reason: String) {
+                override fun onDisconnect(reason: CharSequence) {
                     println("Client disconnect: $reason")
                     runCatching {
                         client?.disconnect()
@@ -145,7 +143,7 @@ class WRelaySession internal constructor(
 
                 val buffer = wrapper.packetBuffer
                     .retainedSlice()
-                    .skipBytes(wrapper.headerLength)
+                    .skipBytes(wrapper.headerLength.toInt())
 
                 val unknownPacket = UnknownPacket()
                 unknownPacket.payload = buffer
@@ -174,7 +172,7 @@ class WRelaySession internal constructor(
         init {
             packetHandler = object : BedrockPacketHandler {
 
-                override fun onDisconnect(reason: String) {
+                override fun onDisconnect(reason: CharSequence) {
                     println("Server disconnect: $reason")
                     runCatching {
                         server.disconnect(reason.toString())
@@ -205,7 +203,7 @@ class WRelaySession internal constructor(
 
                 val buffer = wrapper.packetBuffer
                     .retainedSlice()
-                    .skipBytes(wrapper.headerLength)
+                    .skipBytes(wrapper.headerLength.toInt())
 
                 val unknownPacket = UnknownPacket()
                 unknownPacket.payload = buffer

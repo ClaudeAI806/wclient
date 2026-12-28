@@ -4,12 +4,12 @@ import com.retrivedmods.wrelay.util.BlockPaletteUtils
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import org.cloudburstmc.nbt.NbtMap
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition
-import org.cloudburstmc.protocol.bedrock.definition.DefinitionRegistry
+import org.cloudburstmc.protocol.common.DefinitionRegistry
 
 
 class NbtBlockDefinitionRegistry(
     definitions: List<NbtMap>,
-    private val hashed: Boolean
+    hashed: Boolean
 ) : DefinitionRegistry<BlockDefinition> {
 
     private val definitions = Int2ObjectOpenHashMap<NbtBlockDefinition>()
@@ -23,20 +23,18 @@ class NbtBlockDefinitionRegistry(
     }
 
     override fun getDefinition(runtimeId: Int): BlockDefinition? {
-        val known = definitions.get(runtimeId)
-        if (known != null) return known
-        // Hashed ids of blocks that are newer than our palette: keep the packet decodable
-        // instead of failing the whole session on a block we have never heard of.
-        return if (hashed) NbtBlockDefinition(runtimeId, NbtMap.EMPTY) else null
+        return definitions.get(runtimeId)
     }
 
     override fun isRegistered(definition: BlockDefinition?): Boolean {
-        if (definition == null) return false
-        return hashed || definitions.get(definition.runtimeId()) == definition
+        return definition != null && (definitions.get(definition.runtimeId) == definition)
     }
 
-    data class NbtBlockDefinition(val id: Int, val tag: NbtMap) : BlockDefinition {
-        override fun runtimeId(): Int = id
+    @JvmRecord
+    data class NbtBlockDefinition(val runtimeId: Int, val tag: NbtMap) : BlockDefinition {
+        override fun getRuntimeId(): Int {
+            return runtimeId
+        }
     }
 
 }
