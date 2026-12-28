@@ -89,7 +89,7 @@ class SpammerModule : Module("Spammer", ModuleCategory.Misc) {
         textPacket.setMessage(messageToSend)
         textPacket.xuid = ""
         textPacket.platformChatId = ""
-        textPacket.needsTranslation = false
+        textPacket.isNeedsTranslation = false
 
         session.serverBound(textPacket)
 
